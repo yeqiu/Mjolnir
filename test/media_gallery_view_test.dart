@@ -41,6 +41,8 @@ class _GalleryService extends AdbMediaService {
   final previewedFiles = <String>[];
   final deleted = <AdbMediaItem>[];
   Completer<List<AdbMediaItem>>? pendingRefresh;
+  Completer<void>? copyGate;
+  Completer<void>? deleteGate;
   bool failDelete = false;
   final deleteFailures = <AdbMediaItem>{};
 
@@ -62,6 +64,8 @@ class _GalleryService extends AdbMediaService {
     MediaDownloadCancelToken? cancelToken,
   }) async {
     copied.add(item);
+    onProgress?.call(1, 2);
+    if (copyGate case final gate?) await gate.future;
     return File('${destination.path}/${item.displayName}');
   }
 
@@ -89,6 +93,7 @@ class _GalleryService extends AdbMediaService {
     if (failDelete || deleteFailures.contains(item)) {
       throw StateError('permission denied');
     }
+    if (deleteGate case final gate?) await gate.future;
     deleted.add(item);
     items.removeWhere((current) => current.contentUri == item.contentUri);
   }
@@ -514,5 +519,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.deleted, [_video, _photo]);
     expect(find.text('手机相册中暂无图片或视频'), findsOneWidget);
+  });
+
+  testWidgets('batch delete shows a non-modal top progress bar', (
+    tester,
+  ) async {
+    service.deleteGate = Completer<void>();
+    await openGallery(tester);
+    await tester.tap(find.byKey(const Key('media-select-mode')));
+    await tester.pumpAndSettle();
+    for (final item in [_photo, _video]) {
+      await tester.tap(find.text(item.displayName));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('media-delete-selected')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('删除')),
+    );
+    await tester.pumpAndSettle();
+
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byKey(const Key('media-operation-progress')),
+    );
+    expect(progress.value, 0);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    service.deleteGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('media-operation-progress')), findsNothing);
+    expect(service.deleted, [_photo, _video]);
+  });
+
+  testWidgets('batch copy shows byte progress in the top bar', (tester) async {
+    service.copyGate = Completer<void>();
+    await openGallery(tester);
+    await tester.tap(find.byKey(const Key('media-select-mode')));
+    await tester.pumpAndSettle();
+    for (final item in [_photo, _video]) {
+      await tester.tap(find.text(item.displayName));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('media-copy-selected')));
+    await tester.pump();
+
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byKey(const Key('media-operation-progress')),
+    );
+    expect(progress.value, isNotNull);
+    expect(progress.value, greaterThan(0));
+    expect(progress.value, lessThan(1));
+    expect(find.byType(AlertDialog), findsNothing);
+
+    service.copyGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('media-operation-progress')), findsNothing);
+    expect(service.copied, [_photo, _video]);
   });
 }

@@ -47,6 +47,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
   bool _openingMedia = false;
   bool get _operating => _copying || _deleting || _openingMedia;
   String? _operationStatus;
+  double? _operationProgress;
   final Set<String> _selectedMediaKeys = {};
 
   @override
@@ -133,27 +134,74 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
     setState(() {
       _copying = true;
       _operationStatus = '正在复制 0/${selected.length}…';
+      _operationProgress = 0;
     });
     final failures = <String>[];
+    final itemProgress = <String, double>{};
+    final itemWeights = {
+      for (final item in selected)
+        item.cacheIdentity: item.sizeBytes > 0 ? item.sizeBytes : 1,
+    };
+    final totalWeight = itemWeights.values.fold<int>(
+      0,
+      (total, weight) => total + weight,
+    );
+    var lastReportedProgress = 0.0;
     var copied = 0;
+    var completed = 0;
+
+    double aggregateProgress() {
+      var completedWeight = 0.0;
+      for (final item in selected) {
+        final key = item.cacheIdentity;
+        completedWeight +=
+            (itemProgress[key] ?? 0) * (itemWeights[key] ?? 1);
+      }
+      return (completedWeight / totalWeight).clamp(0.0, 1.0).toDouble();
+    }
+
+    void reportByteProgress() {
+      final progress = aggregateProgress();
+      if (progress - lastReportedProgress < .01 && progress < 1) return;
+      lastReportedProgress = progress;
+      if (mounted) setState(() => _operationProgress = progress);
+    }
+
     await runTransferBatch(selected, (item) async {
       try {
-        await widget.service.saveToComputer(item, widget.workspace.fromAndroid);
+        await widget.service.saveToComputer(
+          item,
+          widget.workspace.fromAndroid,
+          onProgress: (received, total) {
+            if (total == null || total <= 0) return;
+            final key = item.cacheIdentity;
+            final fraction = (received / total).clamp(0.0, 1.0).toDouble();
+            if (fraction <= (itemProgress[key] ?? 0)) return;
+            itemProgress[key] = fraction;
+            reportByteProgress();
+          },
+        );
         copied++;
       } catch (error) {
         failures.add('${item.displayName}：$error');
-      }
-      if (mounted) {
-        setState(
-          () => _operationStatus =
-              '正在复制 ${copied + failures.length}/${selected.length}…',
-        );
+      } finally {
+        itemProgress[item.cacheIdentity] = 1;
+        completed++;
+        final progress = aggregateProgress();
+        lastReportedProgress = progress;
+        if (mounted) {
+          setState(() {
+            _operationProgress = progress;
+            _operationStatus = '正在复制 $completed/${selected.length}…';
+          });
+        }
       }
     });
     if (!mounted) return;
     setState(() {
       _copying = false;
       _operationStatus = null;
+      _operationProgress = null;
       if (batch) {
         _selectionMode = false;
         _selectedMediaKeys.clear();
@@ -176,6 +224,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
     setState(() {
       _copying = true;
       _operationStatus = item.isImage ? '正在读取图片…' : '正在准备视频…';
+      _operationProgress = null;
     });
     try {
       if (item.isImage) {
@@ -224,6 +273,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
         setState(() {
           _copying = false;
           _operationStatus = null;
+          _operationProgress = null;
         });
       }
     }
@@ -234,6 +284,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
     setState(() {
       _openingMedia = true;
       _operationStatus = '正在准备预览…';
+      _operationProgress = null;
     });
     try {
       final file = await widget.service.saveToCache(
@@ -251,6 +302,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
         setState(() {
           _openingMedia = false;
           _operationStatus = null;
+          _operationProgress = null;
         });
       }
     }
@@ -337,6 +389,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
     setState(() {
       _deleting = true;
       _operationStatus = '正在删除 0/${selected.length}…';
+      _operationProgress = 0;
     });
     final failures = <String>[];
     var deleted = 0;
@@ -347,6 +400,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
         setState(() {
           _operationStatus =
               '正在删除 ${index + 1}/${selected.length}：${item.displayName}';
+          _operationProgress = index / selected.length;
         });
         try {
           await widget.service.deleteItem(item);
@@ -357,9 +411,13 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
                 .where((current) => current.cacheIdentity != item.cacheIdentity)
                 .toList();
             _selectedMediaKeys.remove(item.cacheIdentity);
+            _operationProgress = (index + 1) / selected.length;
           });
         } catch (error) {
           failures.add('${item.displayName}：$error');
+          if (mounted) {
+            setState(() => _operationProgress = (index + 1) / selected.length);
+          }
         }
       }
     } finally {
@@ -367,6 +425,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
         setState(() {
           _deleting = false;
           _operationStatus = null;
+          _operationProgress = null;
           if (batch && _selectedMediaKeys.isEmpty) _selectionMode = false;
         });
       }
@@ -518,6 +577,13 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
               ),
             ],
           ),
+          if (_operationStatus != null) ...[
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              key: const Key('media-operation-progress'),
+              value: _operationProgress,
+            ),
+          ],
           if (_selectionMode) ...[
             const SizedBox(height: 12),
             Container(
