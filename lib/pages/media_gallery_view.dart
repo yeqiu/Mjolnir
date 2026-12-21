@@ -413,27 +413,20 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
       _MediaFilter.video => AdbMediaType.video,
     };
     final visibleItems = filterAdbMedia(_items, type: mediaType);
+    final summary =
+        _operationStatus ??
+        (_deleting
+            ? '正在从手机删除…'
+            : '共 ${_items.length} 项 · 图片 $imageCount · 视频 $videoCount');
 
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.photo_library_outlined,
-                  color: colors.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,86 +435,99 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
                       '手机相册',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 5),
                     Text(
-                      _operationStatus ??
-                          (_deleting
-                              ? '正在从手机删除…'
-                              : '共 ${_items.length} 项 · 图片 $imageCount · 视频 $videoCount'),
+                      summary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '双击使用系统 Quick Look 预览 · 右键复制到剪贴板/本机或删除',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant.withValues(alpha: .8),
+                      ),
                     ),
                   ],
                 ),
               ),
-              OutlinedButton.icon(
-                key: const Key('media-select-mode'),
-                onPressed: _operating || (!_selectionMode && _items.isEmpty)
-                    ? null
-                    : _toggleSelectionMode,
-                icon: Icon(_selectionMode ? Icons.close : Icons.checklist),
-                label: Text(_selectionMode ? '退出多选' : '多选'),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: '刷新相册',
-                onPressed: _loading || _operating
-                    ? null
-                    : () => _loadMedia(force: true),
-                icon: _loading && _loaded
-                    ? const SizedBox.square(
-                        dimension: 24,
-                        child: Padding(
-                          padding: EdgeInsets.all(3),
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    : const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SegmentedButton<_MediaFilter>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment<_MediaFilter>(
-                    value: _MediaFilter.all,
-                    icon: Icon(Icons.apps),
-                    label: Text('全部', key: Key('media-filter-all')),
+              const SizedBox(width: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SegmentedButton<_MediaFilter>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment<_MediaFilter>(
+                        value: _MediaFilter.all,
+                        label: Text('全部', key: Key('media-filter-all')),
+                      ),
+                      ButtonSegment<_MediaFilter>(
+                        value: _MediaFilter.image,
+                        label: Text('图片', key: Key('media-filter-images')),
+                      ),
+                      ButtonSegment<_MediaFilter>(
+                        value: _MediaFilter.video,
+                        label: Text('视频', key: Key('media-filter-videos')),
+                      ),
+                    ],
+                    selected: {_filter},
+                    onSelectionChanged: (selection) {
+                      if (!_operating && selection.isNotEmpty) {
+                        setState(() => _filter = selection.first);
+                      }
+                    },
                   ),
-                  ButtonSegment<_MediaFilter>(
-                    value: _MediaFilter.image,
-                    icon: Icon(Icons.image_outlined),
-                    label: Text('图片', key: Key('media-filter-images')),
+                  OutlinedButton.icon(
+                    key: const Key('media-select-mode'),
+                    onPressed: _operating || (!_selectionMode && _items.isEmpty)
+                        ? null
+                        : _toggleSelectionMode,
+                    icon: Icon(
+                      _selectionMode ? Icons.close : Icons.checklist,
+                      size: 17,
+                    ),
+                    label: Text(_selectionMode ? '退出多选' : '多选'),
                   ),
-                  ButtonSegment<_MediaFilter>(
-                    value: _MediaFilter.video,
-                    icon: Icon(Icons.video_library_outlined),
-                    label: Text('视频', key: Key('media-filter-videos')),
+                  IconButton(
+                    tooltip: '刷新相册',
+                    onPressed: _loading || _operating
+                        ? null
+                        : () => _loadMedia(force: true),
+                    style: IconButton.styleFrom(
+                      backgroundColor: colors.surfaceContainerLow,
+                      side: BorderSide(color: colors.outlineVariant),
+                    ),
+                    icon: _loading && _loaded
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh, size: 19),
                   ),
                 ],
-                selected: {_filter},
-                onSelectionChanged: (selection) {
-                  if (!_operating && selection.isNotEmpty) {
-                    setState(() => _filter = selection.first);
-                  }
-                },
               ),
             ],
           ),
           if (_selectionMode) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
+                color: colors.primaryContainer.withValues(alpha: .55),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: colors.primary.withValues(alpha: .28),
+                ),
               ),
               child: Wrap(
                 spacing: 8,
@@ -531,7 +537,9 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
                   Text(
                     '已选择 ${_selectedMediaKeys.length} 项',
                     key: const Key('media-selected-count'),
-                    style: Theme.of(context).textTheme.labelLarge,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
                   ),
                   TextButton.icon(
                     key: const Key('media-delete-selected'),
@@ -540,7 +548,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
                         _loading || _operating || _selectedMediaKeys.isEmpty
                         ? null
                         : _deleteSelectedMedia,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_outline, size: 17),
                     label: const Text('删除'),
                   ),
                   FilledButton.icon(
@@ -549,15 +557,14 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
                         _loading || _operating || _selectedMediaKeys.isEmpty
                         ? null
                         : _copySelectedToComputer,
-                    icon: const Icon(Icons.download_outlined),
+                    icon: const Icon(Icons.download_outlined, size: 17),
                     label: Text(_copying ? '正在复制…' : '复制到本机'),
                   ),
                 ],
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
           Expanded(child: _buildBody(visibleItems)),
         ],
       ),
@@ -694,10 +701,10 @@ class _MediaCardState extends State<_MediaCard> {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         side: selected
-            ? BorderSide(color: colors.primary, width: 2)
-            : BorderSide.none,
+            ? BorderSide(color: colors.primary, width: 1.8)
+            : BorderSide(color: colors.outlineVariant),
       ),
       child: InkWell(
         onTap: widget.onSelect,

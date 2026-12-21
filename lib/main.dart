@@ -65,6 +65,209 @@ class MjolnirApp extends StatefulWidget {
   State<MjolnirApp> createState() => _MjolnirAppState();
 }
 
+
+ThemeData _mjolnirTheme(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final scheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xff24ca98),
+    brightness: brightness,
+  ).copyWith(
+    primary: dark ? const Color(0xff49e1b1) : const Color(0xff14ad80),
+    onPrimary: dark ? const Color(0xff05261c) : Colors.white,
+    primaryContainer: dark
+        ? const Color(0xff1b4a3d)
+        : const Color(0xffdff8ef),
+    onPrimaryContainer: dark
+        ? const Color(0xffb9ffe8)
+        : const Color(0xff0a5b45),
+    secondary: dark ? const Color(0xff8aa8ff) : const Color(0xff5279dc),
+    onSecondary: dark ? const Color(0xff0d1d3e) : Colors.white,
+    secondaryContainer: dark
+        ? const Color(0xff26344f)
+        : const Color(0xffedf2ff),
+    onSecondaryContainer: dark
+        ? const Color(0xffdce5ff)
+        : const Color(0xff1e315c),
+    surface: dark ? const Color(0xff111817) : const Color(0xffffffff),
+    onSurface: dark ? const Color(0xffeff6f2) : const Color(0xff17201d),
+    onSurfaceVariant: dark
+        ? const Color(0xff9eafa8)
+        : const Color(0xff65736d),
+    surfaceContainerLowest: dark
+        ? const Color(0xff0b100f)
+        : const Color(0xffffffff),
+    surfaceContainerLow: dark
+        ? const Color(0xff15201d)
+        : const Color(0xfff7faf8),
+    surfaceContainer: dark
+        ? const Color(0xff192520)
+        : const Color(0xfff2f7f4),
+    surfaceContainerHigh: dark
+        ? const Color(0xff1f2d28)
+        : const Color(0xffeaf2ee),
+    surfaceContainerHighest: dark
+        ? const Color(0xff293733)
+        : const Color(0xffe3ece7),
+    outline: dark ? const Color(0xff41524c) : const Color(0xffcbd9d2),
+    outlineVariant: dark ? const Color(0xff293733) : const Color(0xffdde7e2),
+    error: dark ? const Color(0xfff07c7c) : const Color(0xffe45f5f),
+    onError: dark ? const Color(0xff2b0707) : Colors.white,
+    errorContainer: dark ? const Color(0xff563030) : const Color(0xffffe4e4),
+    onErrorContainer: dark
+        ? const Color(0xffffdada)
+        : const Color(0xff7a1717),
+  );
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+  );
+  final textTheme = base.textTheme.copyWith(
+    headlineMedium: base.textTheme.headlineMedium?.copyWith(
+      fontSize: 26,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.7,
+    ),
+    headlineSmall: base.textTheme.headlineSmall?.copyWith(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.45,
+    ),
+    titleLarge: base.textTheme.titleLarge?.copyWith(
+      fontSize: 17,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.25,
+    ),
+    titleMedium: base.textTheme.titleMedium?.copyWith(
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.12,
+    ),
+    titleSmall: base.textTheme.titleSmall?.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+    ),
+    bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 13, height: 1.4),
+    bodySmall: base.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
+      height: 1.38,
+      color: scheme.onSurfaceVariant,
+    ),
+  );
+  final controlShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(10),
+  );
+  return base.copyWith(
+    textTheme: textTheme,
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      foregroundColor: scheme.onSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
+    ),
+    cardTheme: CardThemeData(
+      color: scheme.surfaceContainerLow,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: scheme.outlineVariant,
+      thickness: 1,
+      space: 1,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: scheme.surfaceContainerLow,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: scheme.outlineVariant),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: scheme.outlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: controlShape,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        elevation: 0,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: controlShape,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        side: BorderSide(color: scheme.outlineVariant),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        shape: controlShape,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: scheme.surfaceContainerLow,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 16,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: dark
+          ? const Color(0xff17231f)
+          : const Color(0xfff7fbf9),
+      contentTextStyle: TextStyle(
+        color: dark ? const Color(0xffeff8f4) : const Color(0xff17201d),
+      ),
+      actionTextColor: dark
+          ? const Color(0xff73ecc4)
+          : const Color(0xff0f9f76),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 4,
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: scheme.primary,
+      unselectedLabelColor: scheme.onSurfaceVariant,
+      indicatorColor: scheme.primary,
+      dividerColor: Colors.transparent,
+    ),
+    tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 450),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xff273631) : const Color(0xff17231f),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      textStyle: const TextStyle(color: Colors.white, fontSize: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    ),
+  );
+}
+
 class _MjolnirAppState extends State<MjolnirApp> {
   ThemeMode mode = ThemeMode.system;
 
@@ -90,27 +293,8 @@ class _MjolnirAppState extends State<MjolnirApp> {
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xff526bc3),
-        useMaterial3: true,
-        snackBarTheme: const SnackBarThemeData(
-          backgroundColor: Color(0xfff0f1f6),
-          contentTextStyle: TextStyle(color: Color(0xff20212a)),
-          actionTextColor: Color(0xff315da8),
-          elevation: 2,
-        ),
-      ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: const Color(0xffa6baff),
-        brightness: Brightness.dark,
-        useMaterial3: true,
-        snackBarTheme: const SnackBarThemeData(
-          backgroundColor: Color(0xff292a31),
-          contentTextStyle: TextStyle(color: Color(0xfff0f0f7)),
-          actionTextColor: Color(0xffb9c9ff),
-          elevation: 2,
-        ),
-      ),
+      theme: _mjolnirTheme(Brightness.light),
+      darkTheme: _mjolnirTheme(Brightness.dark),
       themeMode: mode,
       home: (widget.forceDesktop ?? Platform.isMacOS)
           ? DesktopHome(onTheme: setTheme, theme: mode)
@@ -1453,8 +1637,339 @@ class _DesktopHomeState extends State<DesktopHome> with WidgetsBindingObserver {
     });
   }
 
+  Widget _buildBrandTitle() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: Image.asset(
+            'assets/branding/mjolnir_mark.png',
+            width: 30,
+            height: 30,
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Text('Mjolnir'),
+      ],
+    );
+  }
+
+  Widget _buildScrcpyLink(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final status = scrcpy.installing
+        ? (scrcpy.progress ?? '安装中')
+        : scrcpy.running
+        ? '运行中'
+        : scrcpyInstalled == null
+        ? '检测中'
+        : scrcpyInstalled!
+        ? (scrcpyVersion == null ? '需更新' : '已安装 ${scrcpyVersion!}')
+        : '未安装';
+    return Tooltip(
+      message: '在浏览器打开 scrcpy GitHub 主页',
+      child: TextButton.icon(
+        key: const Key('scrcpy-github-link'),
+        onPressed: _openScrcpyGithub,
+        style: TextButton.styleFrom(
+          foregroundColor: colors.onSurfaceVariant,
+          backgroundColor: colors.surfaceContainerLow,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+            side: BorderSide(color: colors.outlineVariant),
+          ),
+        ),
+        icon: Icon(
+          scrcpy.running ? Icons.cast_connected : Icons.cast,
+          size: 15,
+        ),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'scrcpy：$status',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.open_in_new, size: 12),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title, String hint) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 10),
+      child: Row(
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          const Spacer(),
+          Text(
+            hint,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant.withValues(alpha: .8),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyHomeState(String title, String subtitle) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              Icons.devices_other_outlined,
+              size: 20,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 2),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDeviceCard(Device device) {
+    final colors = Theme.of(context).colorScheme;
+    final wirelessOnly = isAdbWirelessSerial(device.serial);
+    final endpoint =
+        _forwardHosts[device.serial] ??
+        (wirelessOnly ? device.serial : device.ip ?? device.serial);
+    final connectionLabel = device.state != 'device'
+        ? device.state
+        : wirelessOnly
+        ? '无线连接'
+        : device.wirelessConnected
+        ? 'USB 已连接 · 无线已连接'
+        : 'USB 已连接';
+    final battery = device.battery;
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _openDevicePage(device),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
+          child: Row(
+            children: [
+              AndroidVersionAvatar(
+                version: device.androidVersion,
+                radius: 27,
+                customIcon: _deviceIcons.iconForIdentity(
+                  device.remarkIdentity,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _remarks.listTitleFor(device),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$endpoint · $connectionLabel',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (device.details != null || battery != null) ...[
+                      const SizedBox(height: 7),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          if (device.details != null)
+                            Text(
+                              device.details!,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          if (battery != null)
+                            Text(
+                              '电量 $battery%',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: battery < 20
+                                        ? colors.error
+                                        : colors.onSurfaceVariant,
+                                    fontWeight: battery < 20
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (device.state == 'device') ...[
+                const SizedBox(width: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      IconButton(
+                        tooltip: '投屏/控制',
+                        onPressed: busy || scrcpy.running
+                            ? null
+                            : () => launchScrcpy(device),
+                        style: IconButton.styleFrom(
+                          backgroundColor: colors.surface,
+                          side: BorderSide(color: colors.outlineVariant),
+                        ),
+                        icon: const Icon(Icons.cast, size: 19),
+                      ),
+                      IconButton(
+                        tooltip: '停止投屏',
+                        onPressed:
+                            !busy &&
+                                scrcpy.runningSerial != null &&
+                                (scrcpy.runningSerial == device.serial ||
+                                    scrcpy.runningSerial ==
+                                        device.wirelessSerial)
+                            ? stopScrcpy
+                            : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: colors.surface,
+                          side: BorderSide(color: colors.outlineVariant),
+                        ),
+                        icon: const Icon(Icons.stop_circle_outlined, size: 19),
+                      ),
+                      if (!wirelessOnly)
+                        OutlinedButton(
+                          onPressed: busy || device.wirelessConnected
+                              ? null
+                              : () => switchWireless(device),
+                          child: Text(
+                            device.wirelessConnected ? '无线已连接' : '切换无线',
+                          ),
+                        ),
+                      if (wirelessOnly || device.wirelessConnected)
+                        TextButton(
+                          onPressed: busy
+                              ? null
+                              : () => action(() => disconnectDevice(device)),
+                          child: Text(wirelessOnly ? '断开' : '断开无线'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryCard(HistoryDevice entry) {
+    final colors = Theme.of(context).colorScheme;
+    final transport = entry.transport;
+    final guid = transport.guid;
+    final remembered = transport.remembered;
+    final endpoint = transport.endpoint;
+    final name = _remarks.listTitleForIdentity(
+      entry.identity,
+      entry.title,
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        child: Row(
+          children: [
+            AndroidVersionAvatar(
+              version: entry.version,
+              radius: 24,
+              customIcon: _deviceIcons.iconForIdentity(entry.identity),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Opacity(
+                opacity: endpoint == null ? .62 : 1,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      endpoint ??
+                          (remembered ??
+                              '当前不可连接 · 请开启手机无线调试'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton.tonalIcon(
+              onPressed: busy
+                  ? null
+                  : guid != null
+                  ? () => connectHistoryDevice(guid)
+                  : () => connectLegacyHistory(remembered!),
+              icon: const Icon(Icons.wifi, size: 17),
+              label: const Text('连接'),
+            ),
+            const SizedBox(width: 2),
+            IconButton(
+              tooltip: '忘记设备',
+              onPressed: busy
+                  ? null
+                  : () => _forgetHistoryDevice(entry, name),
+              icon: Icon(
+                Icons.delete_outline,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final history = DeviceHistory(_historyInfo).offline(
       devices: devices,
       guids: _pairedWireless.knownGuids,
@@ -1465,8 +1980,16 @@ class _DesktopHomeState extends State<DesktopHome> with WidgetsBindingObserver {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mjolnir'),
+        toolbarHeight: 64,
+        titleSpacing: 24,
+        title: _buildBrandTitle(),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: colors.outlineVariant),
+        ),
         actions: [
+          _buildScrcpyLink(context),
+          const SizedBox(width: 8),
           PopupMenuButton<ThemeMode>(
             tooltip: '外观',
             initialValue: widget.theme,
@@ -1483,18 +2006,19 @@ class _DesktopHomeState extends State<DesktopHome> with WidgetsBindingObserver {
             tooltip: '刷新',
             icon: const Icon(Icons.refresh),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
         ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
+          constraints: const BoxConstraints(maxWidth: 1080),
           child: Padding(
-            padding: const EdgeInsets.all(28),
+            padding: const EdgeInsets.fromLTRB(30, 26, 30, 22),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Column(
@@ -1506,284 +2030,108 @@ class _DesktopHomeState extends State<DesktopHome> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            '管理已连接的 Android 设备',
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            '管理已连接的 Android 设备，快速投屏、传文件或继续上次的连接。',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: colors.onSurfaceVariant),
                           ),
                         ],
                       ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: busy
-                          ? null
-                          : () => showPairQrDialog(
-                              context,
-                              PairQrDialog(
-                                adb: adb,
-                                onConnect: (remote) => connectRemote(remote),
-                                onCompletePairing: connectAfterPairing,
-                                connectedPairedDevices:
-                                    _pairedWireless.connected,
-                                onPaired: refresh,
-                              ),
-                            ),
-                      icon: const Icon(Icons.qr_code),
-                      label: const Text('扫码配对'),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: busy
-                          ? null
-                          : () => connectDialog(pairing: true),
-                      icon: const Icon(Icons.key),
-                      label: const Text('配对'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: busy ? null : connectDialog,
-                      icon: const Icon(Icons.add_link),
-                      label: const Text('手动连接'),
+                    const SizedBox(width: 18),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : connectDialog,
+                          icon: const Icon(Icons.add_link, size: 18),
+                          label: const Text('手动连接'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: busy
+                              ? null
+                              : () => connectDialog(pairing: true),
+                          icon: const Icon(Icons.key, size: 18),
+                          label: const Text('配对'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: busy
+                              ? null
+                              : () => showPairQrDialog(
+                                  context,
+                                  PairQrDialog(
+                                    adb: adb,
+                                    onConnect: (remote) =>
+                                        connectRemote(remote),
+                                    onCompletePairing: connectAfterPairing,
+                                    connectedPairedDevices:
+                                        _pairedWireless.connected,
+                                    onPaired: refresh,
+                                  ),
+                                ),
+                          icon: const Icon(Icons.qr_code_2, size: 18),
+                          label: const Text('扫码配对'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Tooltip(
-                  message: '在浏览器打开 scrcpy GitHub 主页',
-                  child: TextButton.icon(
-                    key: const Key('scrcpy-github-link'),
-                    onPressed: _openScrcpyGithub,
-                    icon: Icon(
-                      scrcpy.running ? Icons.cast_connected : Icons.cast,
-                      size: 18,
-                    ),
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'scrcpy：${scrcpy.installing
-                              ? (scrcpy.progress ?? '安装中')
-                              : scrcpy.running
-                              ? '运行中'
-                              : scrcpyInstalled == null
-                              ? '检测中'
-                              : scrcpyInstalled!
-                              ? (scrcpyVersion == null ? '需更新' : '已安装 ${scrcpyVersion!}')
-                              : '未安装'}',
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.open_in_new, size: 15),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 17),
                 if (_scrcpyProgress case final progress?)
-                  _ScrcpyProgressBar(progress: progress)
-                else if (busy)
-                  const LinearProgressIndicator(),
-                if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
+                    child: _ScrcpyProgressBar(progress: progress),
+                  )
+                else if (busy)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: LinearProgressIndicator(),
+                  ),
+                if (error != null)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.errorContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     child: Text(
                       error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                      style: TextStyle(color: colors.onErrorContainer),
                     ),
                   ),
                 Expanded(
-                  child: ListView.separated(
-                    itemCount: devices.length + history.length + 2,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8, bottom: 4),
-                          child: Text(
-                            '当前连接的设备 (${devices.length})',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        );
-                      }
-                      if (index == devices.length + 1) {
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 16, bottom: 4),
-                          child: Text(
-                            '历史设备 (${history.length})',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        );
-                      }
-                      if (index > devices.length + 1) {
-                        final entry = history[index - devices.length - 2];
-                        final transport = entry.transport;
-                        final guid = transport.guid;
-                        final remembered = transport.remembered;
-                        final endpoint = transport.endpoint;
-                        final name = _remarks.listTitleForIdentity(
-                          entry.identity,
-                          entry.title,
-                        );
-                        return Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Row(
-                              children: [
-                                AndroidVersionAvatar(
-                                  version: entry.version,
-                                  customIcon: _deviceIcons.iconForIdentity(
-                                    entry.identity,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Opacity(
-                                    opacity: endpoint == null ? .48 : 1,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          name,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          endpoint ??
-                                              (remembered ??
-                                                  '当前不可连接 · 请开启手机无线调试'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                FilledButton.tonalIcon(
-                                  onPressed: busy
-                                      ? null
-                                      : guid != null
-                                      ? () => connectHistoryDevice(guid)
-                                      : () => connectLegacyHistory(remembered!),
-                                  icon: const Icon(Icons.wifi),
-                                  label: const Text('连接'),
-                                ),
-                                IconButton(
-                                  tooltip: '忘记设备',
-                                  onPressed: busy
-                                      ? null
-                                      : () => _forgetHistoryDevice(entry, name),
-                                  icon: const Icon(Icons.delete_outline),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-                      final device = devices[index - 1];
-                      final wirelessOnly = isAdbWirelessSerial(device.serial);
-                      final endpoint =
-                          _forwardHosts[device.serial] ??
-                          (wirelessOnly
-                              ? device.serial
-                              : device.ip ?? device.serial);
-                      final connectionLabel = device.state != 'device'
-                          ? device.state
-                          : wirelessOnly
-                          ? '无线连接'
-                          : device.wirelessConnected
-                          ? 'USB 已连接 · 无线已连接'
-                          : 'USB 已连接';
-                      return Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => _openDevicePage(device),
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Row(
-                              children: [
-                                AndroidVersionAvatar(
-                                  version: device.androidVersion,
-                                  customIcon: _deviceIcons.iconForIdentity(
-                                    device.remarkIdentity,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _remarks.listTitleFor(device),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text('$endpoint · $connectionLabel'),
-                                      if (device.details != null)
-                                        Text(device.details!),
-                                      if (device.battery != null)
-                                        Text(
-                                          '电量 ${device.battery}%',
-                                          style: TextStyle(
-                                            color: batteryColor(device.battery),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                if (device.state == 'device')
-                                  IconButton(
-                                    onPressed: busy || scrcpy.running
-                                        ? null
-                                        : () => launchScrcpy(device),
-                                    tooltip: '投屏/控制',
-                                    icon: const Icon(Icons.cast),
-                                  ),
-                                if (device.state == 'device')
-                                  IconButton(
-                                    onPressed:
-                                        !busy &&
-                                            scrcpy.runningSerial != null &&
-                                            (scrcpy.runningSerial ==
-                                                    device.serial ||
-                                                scrcpy.runningSerial ==
-                                                    device.wirelessSerial)
-                                        ? stopScrcpy
-                                        : null,
-                                    tooltip: '停止投屏',
-                                    icon: const Icon(
-                                      Icons.stop_circle_outlined,
-                                    ),
-                                  ),
-                                const SizedBox(width: 8),
-                                if (!wirelessOnly && device.state == 'device')
-                                  OutlinedButton(
-                                    onPressed: busy || device.wirelessConnected
-                                        ? null
-                                        : () => switchWireless(device),
-                                    child: Text(
-                                      device.wirelessConnected
-                                          ? '无线已连接'
-                                          : '切换无线',
-                                    ),
-                                  ),
-                                if (wirelessOnly || device.wirelessConnected)
-                                  TextButton(
-                                    onPressed: busy
-                                        ? null
-                                        : () => action(
-                                            () => disconnectDevice(device),
-                                          ),
-                                    child: Text(wirelessOnly ? '断开' : '断开无线'),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    children: [
+                      _sectionHeader(
+                        '当前连接的设备 (${devices.length})',
+                        '前台每 5 秒检测在线状态',
+                      ),
+                      if (devices.isEmpty)
+                        _emptyHomeState('暂无已连接设备', '扫码配对或手动连接一台 Android 设备')
+                      else
+                        for (final device in devices) ...[
+                          _buildDeviceCard(device),
+                          const SizedBox(height: 10),
+                        ],
+                      const SizedBox(height: 14),
+                      _sectionHeader(
+                        '历史设备 (${history.length})',
+                        '仅本机记录',
+                      ),
+                      if (history.isEmpty)
+                        _emptyHomeState('暂无历史设备', '连接过的无线调试设备会出现在这里')
+                      else
+                        for (final entry in history) ...[
+                          _buildHistoryCard(entry),
+                          const SizedBox(height: 10),
+                        ],
+                    ],
                   ),
                 ),
               ],

@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mjolnir UI Refresh · Preview</title>
+<style>
+  :root {
+    --bg: #f1f5f3;
+    --window: #ffffff;
+    --window-border: #dbe5e0;
+    --panel: #f7faf8;
+    --panel-strong: #eef5f1;
+    --text: #17201d;
+    --muted: #697771;
+    --subtle: #94a39c;
+    --line: #dfe8e3;
+    --accent: #25c997;
+    --accent-strong: #12ad80;
+    --accent-soft: #dff8ef;
+    --blue: #5b84e6;
+    --blue-soft: #edf2ff;
+    --warning: #e9a23b;
+    --danger: #e86161;
+    --shadow: 0 22px 60px rgba(23, 42, 34, .13), 0 2px 8px rgba(23, 42, 34, .05);
+    --radius: 16px;
+  }
+  [data-theme="dark"] {
+    --bg: #0b100f;
+    --window: #111817;
+    --window-border: #27332f;
+    --panel: #15201d;
+    --panel-strong: #1b2824;
+    --text: #eff6f2;
+    --muted: #9eafa8;
+    --subtle: #72827b;
+    --line: #293733;
+    --accent: #49e1b1;
+    --accent-strong: #73ecc4;
+    --accent-soft: rgba(45, 220, 170, .15);
+    --blue: #86a6ff;
+    --blue-soft: rgba(91, 132, 230, .18);
+    --warning: #f0b45a;
+    --danger: #f07c7c;
+    --shadow: 0 26px 70px rgba(0, 0, 0, .48), 0 2px 8px rgba(0, 0, 0, .28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background:
+      radial-gradient(circle at 86% 8%, rgba(37, 201, 151, .12), transparent 28%),
+      radial-gradient(circle at 12% 92%, rgba(91, 132, 230, .10), transparent 30%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; }
+  button { color: inherit; }
+  .page {
+    width: min(1480px, calc(100% - 36px));
+    margin: 0 auto;
+    padding: 28px 0 46px;
+  }
+  .masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 18px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent-strong);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .eyebrow::before {
+    width: 18px; height: 2px; background: currentColor; border-radius: 2px; content: "";
+  }
+  h1 { margin: 8px 0 5px; font-size: clamp(24px, 3vw, 36px); letter-spacing: -.04em; }
+  .subtitle { color: var(--muted); margin: 0; font-size: 14px; }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .control-label { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .segmented {
+    display: inline-flex;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--window);
+    box-shadow: 0 2px 8px rgba(20, 40, 32, .04);
+  }
+  .segmented button {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+  .segmented button.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 650; }
+  .theme-btn {
+    border: 1px solid var(--line); background: var(--window); color: var(--text);
+    height: 38px; padding: 0 13px; border-radius: 11px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .icon-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .icon-card {
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--window) 92%, transparent);
+    border-radius: 18px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    cursor: pointer;
+    transition: transform .18s ease, border-color .18s ease, background .18s ease;
+  }
+  .icon-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  .icon-card.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 72%, var(--window)); }
+  .icon-card img, .icon-card svg.icon {
+    width: 72px; height: 72px; border-radius: 19px; flex: 0 0 auto;
+    box-shadow: 0 8px 18px rgba(13, 25, 21, .14);
+  }
+  .icon-card svg.icon { display: block; }
+  .icon-meta { min-width: 0; }
+  .icon-meta strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  .icon-meta span { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .recommend {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 7px;
+    color: var(--accent-strong); font-size: 11px; font-weight: 700;
+  }
+  .recommend::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .preview-note {
+    margin-bottom: 13px; color: var(--muted); font-size: 12px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .tag { padding: 4px 8px; border-radius: 999px; background: var(--panel-strong); color: var(--muted); font-size: 11px; }
+  .window {
+    background: var(--window); border: 1px solid var(--window-border); border-radius: 24px;
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .window-chrome {
+    height: 44px; display: flex; align-items: center; gap: 10px;
+    padding: 0 17px; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel) 82%, var(--window));
+  }
+  .traffic { display: flex; gap: 7px; margin-right: 6px; }
+  .traffic i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .traffic i:nth-child(1) { background: #ff5f57; }
+  .traffic i:nth-child(2) { background: #febc2e; }
+  .traffic i:nth-child(3) { background: #28c840; }
+  .chrome-title { font-size: 13px; font-weight: 650; }
+  .chrome-status {
+    margin-left: auto; display: flex; align-items: center; gap: 7px;
+    color: var(--muted); font-size: 12px;
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .appbar {
+    height: 62px; padding: 0 24px; display: flex; align-items: center; gap: 13px;
+    border-bottom: 1px solid var(--line); background: var(--window);
+  }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; overflow: hidden; flex: 0 0 auto; }
+  .brand-mark svg, .brand-mark img { width: 100%; height: 100%; display: block; }
+  .brand-name { font-size: 15px; font-weight: 720; letter-spacing: -.02em; }
+  .appbar-nav { display: flex; align-items: center; gap: 4px; margin-left: 18px; }
+  .appbar-nav button {
+    border: 0; background: transparent; color: var(--muted); border-radius: 9px;
+    padding: 8px 12px; cursor: pointer; font-size: 13px;
+  }
+  .appbar-nav button.active { background: var(--panel-strong); color: var(--text); font-weight: 650; }
+  .appbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+    background: var(--panel-strong); color: var(--muted); padding: 6px 10px; font-size: 11px; white-space: nowrap;
+  }
+  .pill.good { background: var(--accent-soft); color: var(--accent-strong); }
+  .circle-btn {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--window); display: grid; place-items: center; cursor: pointer;
+  }
+  .view { display: none; min-height: 650px; }
+  .view.active { display: block; }
+  .home-layout { padding: 26px 30px 34px; }
+  .hero-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+  .hero-row h2, .section-title h2 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.03em; }
+  .hero-row p { margin: 0; color: var(--muted); font-size: 13px; }
+  .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--line); background: var(--window); color: var(--text);
+    height: 38px; padding: 0 13px; border-radius: 10px; cursor: pointer; font-size: 13px;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn.primary { border-color: var(--accent); background: var(--accent); color: #06241b; font-weight: 700; }
+  .btn.ghost { background: transparent; }
+  .section-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .section-bar strong { font-size: 13px; }
+  .section-bar span { color: var(--subtle); font-size: 12px; }
+  .device-list { display: grid; gap: 11px; margin-bottom: 24px; }
+  .device-row {
+    border: 1px solid var(--line); background: var(--panel); border-radius: 14px;
+    padding: 14px 16px; display: flex; align-items: center; gap: 14px; cursor: pointer;
+    transition: border-color .18s ease, transform .18s ease, background .18s ease;
+  }
+  .device-row:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); transform: translateY(-1px); }
+  .avatar {
+    width: 54px; height: 54px; flex: 0 0 auto; border-radius: 50%; overflow: hidden;
+    background: var(--panel-strong);
+  }
+  .avatar svg, .avatar img { width: 100%; height: 100%; display: block; }
+  .device-info { min-width: 0; flex: 1; }
+  .device-name { font-size: 14px; font-weight: 680; margin-bottom: 4px; }
+  .device-meta { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mini-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--subtle); }
+  .device-actions { display: flex; gap: 6px; align-items: center; }
+  .round-action {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--window); display: grid; place-items: center; cursor: pointer;
+  }
+  .history { opacity: .86; }
+  .device-detail-layout { display: grid; grid-template-columns: 270px 1fr; min-height: 650px; }
+  .sidebar {
+    border-right: 1px solid var(--line); background: var(--panel); padding: 20px 16px;
+  }
+  .sidebar-profile { text-align: center; padding: 7px 12px 19px; }
+  .sidebar-profile .avatar { width: 74px; height: 74px; margin: 0 auto 13px; box-shadow: 0 8px 18px rgba(16, 42, 31, .10); }
+  .sidebar-profile h3 { margin: 0 0 5px; font-size: 16px; letter-spacing: -.02em; }
+  .profile-remark { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .profile-badges { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 21px; }
+  .stat {
+    border: 1px solid var(--line); border-radius: 11px; background: var(--window);
+    padding: 10px 9px; text-align: center;
+  }
+  .stat b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .stat span { color: var(--muted); font-size: 10px; }
+  .side-nav { display: grid; gap: 5px; }
+  .side-nav button {
+    border: 0; background: transparent; color: var(--muted); text-align: left;
+    padding: 10px 11px; border-radius: 10px; cursor: pointer; font-size: 13px;
+    display: flex; align-items: center; gap: 9px;
+  }
+  .side-nav button.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 680; }
+  .detail-content { padding: 24px 28px 34px; }
+  .detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 21px; }
+  .detail-header h2 { margin: 0 0 6px; font-size: 23px; letter-spacing: -.03em; }
+  .detail-header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .action-groups { display: grid; gap: 20px; }
+  .action-group-title { color: var(--muted); font-size: 12px; font-weight: 650; margin: 0 0 9px; }
+  .action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .action-card {
+    border: 1px solid var(--line); border-radius: 13px; background: var(--panel);
+    padding: 12px; text-align: left; cursor: pointer;
+    display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 9px; row-gap: 7px;
+    align-items: center; min-height: 76px;
+    transition: transform .18s ease, border-color .18s ease, background .18s ease;
+  }
+  .action-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); background: var(--window); }
+  .action-icon {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent-strong); margin: 0; grid-column: 1; grid-row: 1;
+  }
+  .action-icon svg { width: 17px; height: 17px; }
+  .action-icon.blue { background: var(--blue-soft); color: var(--blue); }
+  .action-icon.warn { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
+  .action-icon.danger { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+  .action-card strong { display: block; font-size: 13px; margin: 0; grid-column: 2; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .action-card > span { display: block; color: var(--muted); font-size: 11px; line-height: 1.35; grid-column: 1 / -1; grid-row: 2; }
+  .drop-zone {
+    border: 1px dashed color-mix(in srgb, var(--accent) 56%, var(--line));
+    border-radius: 14px; padding: 16px 18px; background: color-mix(in srgb, var(--accent-soft) 46%, var(--window));
+    display: flex; align-items: center; gap: 13px; cursor: pointer;
+  }
+  .drop-zone .drop-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); display: grid; place-items: center; color: var(--accent-strong); }
+  .drop-zone b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .drop-zone span { color: var(--muted); font-size: 11px; }
+  .files-layout, .gallery-layout { padding: 24px 28px 34px; }
+  .toolbar { display: flex; align-items: center; gap: 9px; margin-bottom: 17px; flex-wrap: wrap; }
+  .breadcrumb { flex: 1; min-width: 200px; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; color: var(--muted); font-size: 12px; }
+  .file-table { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .file-head, .file-row { display: grid; grid-template-columns: 30px 1fr 100px 150px 40px; gap: 8px; align-items: center; padding: 11px 14px; }
+  .file-head { color: var(--subtle); font-size: 11px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .file-row { border-bottom: 1px solid var(--line); font-size: 12px; }
+  .file-row:last-child { border-bottom: 0; }
+  .file-row:hover { background: var(--panel); }
+  .file-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .folder-icon { width: 25px; height: 25px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-strong); display: grid; place-items: center; }
+  .file-meta { color: var(--muted); }
+  .checkbox { width: 15px; height: 15px; border: 1.5px solid var(--subtle); border-radius: 4px; display: inline-block; }
+  .gallery-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .gallery-top h2 { margin: 0 auto 0 0; font-size: 23px; letter-spacing: -.03em; }
+  .media-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .media-card {
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel);
+    cursor: pointer; transition: transform .18s ease, border-color .18s ease;
+  }
+  .media-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 44%, var(--line)); }
+  .thumb { height: 126px; position: relative; display: grid; place-items: center; color: rgba(255,255,255,.88); font-size: 28px; }
+  .thumb.a { background: linear-gradient(135deg, #3a8c7b, #153b3a); }
+  .thumb.b { background: linear-gradient(135deg, #5076b8, #1e3159); }
+  .thumb.c { background: linear-gradient(135deg, #b27a52, #593726); }
+  .thumb.d { background: linear-gradient(135deg, #7761a6, #32264e); }
+  .thumb.e { background: linear-gradient(135deg, #4f8ba9, #1c3f55); }
+  .thumb.f { background: linear-gradient(135deg, #9d6b77, #4d2933); }
+  .video-badge { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.58); color: #fff; font-size: 10px; padding: 3px 6px; border-radius: 6px; }
+  .play-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.5); display: grid; place-items: center; font-size: 16px; }
+  .media-info { padding: 9px 10px 11px; }
+  .media-info strong { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .media-info span { display: block; color: var(--muted); font-size: 10px; margin-top: 4px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 18px);
+    background: #17231f; color: #f3fbf6; border: 1px solid rgba(255,255,255,.12);
+    padding: 10px 15px; border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.24);
+    font-size: 12px; opacity: 0; pointer-events: none; transition: .2s ease; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .style-notes {
+    margin-top: 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+  }
+  .note-card { border: 1px solid var(--line); background: color-mix(in srgb, var(--window) 92%, transparent); border-radius: 15px; padding: 14px; }
+  .note-card b { display: block; font-size: 12px; margin-bottom: 6px; }
+  .note-card span { color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .swatches { display: flex; gap: 6px; margin-top: 8px; }
+  .swatches i { width: 22px; height: 22px; border-radius: 7px; display: block; }
+  .icon-picker-row { display: flex; gap: 8px; align-items: center; }
+  .icon-choice { border: 1px solid var(--line); background: var(--window); border-radius: 10px; padding: 4px; cursor: pointer; }
+  .icon-choice.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .icon-choice svg { width: 28px; height: 28px; border-radius: 8px; display: block; }
+  @media (max-width: 1050px) {
+    .icon-grid { grid-template-columns: 1fr; }
+    .device-detail-layout { grid-template-columns: 230px 1fr; }
+    .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .style-notes { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .page { width: min(100% - 20px, 1480px); padding-top: 18px; }
+    .masthead { align-items: flex-start; flex-direction: column; }
+    .controls { justify-content: flex-start; }
+    .window { border-radius: 18px; }
+    .appbar { height: auto; padding: 13px 15px; flex-wrap: wrap; }
+    .appbar-nav { order: 4; width: 100%; margin-left: 0; overflow-x: auto; }
+    .appbar-right { margin-left: 0; }
+    .device-detail-layout { grid-template-columns: 1fr; }
+    .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+    .sidebar-profile { display: flex; text-align: left; align-items: center; gap: 14px; padding-bottom: 12px; }
+    .sidebar-profile .avatar { margin: 0; width: 58px; height: 58px; }
+    .profile-badges { justify-content: flex-start; }
+    .stats-grid { grid-template-columns: repeat(4, 1fr); }
+    .side-nav { grid-template-columns: repeat(3, 1fr); }
+    .action-grid { grid-template-columns: 1fr; }
+    .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .file-head { display: none; }
+    .file-row { grid-template-columns: 24px 1fr 70px 30px; }
+    .file-row .file-meta:nth-of-type(2) { display: none; }
+    .style-notes { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="iconBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22312c"/>
+      <stop offset=".56" stop-color="#101a17"/>
+      <stop offset="1" stop-color="#0a100e"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8af6d3"/>
+      <stop offset=".58" stop-color="#39dda9"/>
+      <stop offset="1" stop-color="#16b987"/>
+    </linearGradient>
+    <symbol id="icon-m-bolt" viewBox="0 0 256 256">
+      <rect width="256" height="256" rx="58" fill="url(#iconBg)"/>
+      <path d="M53 188 88 61l40 71 40-71 35 127" fill="none" stroke="url(#mint)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m128 132-15 42h27l-12 37" fill="none" stroke="#b8ffe9" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="192" cy="54" r="7" fill="#d4fff1" opacity=".9"/>
+    </symbol>
+    <symbol id="icon-hammer" viewBox="0 0 256 256">
+      <rect width="256" height="256" rx="58" fill="url(#iconBg)"/>
+      <g transform="rotate(-27 128 128)">
+        <rect x="50" y="57" width="156" height="60" rx="18" fill="url(#mint)"/>
+        <rect x="114" y="111" width="28" height="112" rx="12" fill="url(#mint)"/>
+        <path d="M69 74h118" stroke="#0c1512" stroke-opacity=".18" stroke-width="7" stroke-linecap="round"/>
+      </g>
+      <path d="M196 178c10-16 10-32 0-48M210 161c7-11 7-23 0-34" fill="none" stroke="#80efd0" stroke-width="7" stroke-linecap="round" opacity=".76"/>
+    </symbol>
+    <symbol id="glyph-screen" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 17h8M9 7h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="glyph-cast" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H14M4 12a8 8 0 0 1 8 8M4 16a4 4 0 0 1 4 4M4 20h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="glyph-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h4l2 2H19a2 2 0 0 1 2 2v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="glyph-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="9" r="1.5" fill="currentColor"/><path d="m4 17 5-5 3.5 3.5 2.5-2.5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="glyph-tools" viewBox="0 0 24 24"><path d="m14.5 6.5 3-3 3 3-3 3M13 8l-8.5 8.5a2 2 0 0 0 2.8 2.8L16 10.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="m7 5 3 3m2-4 2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <header class="masthead">
+    <div>
+      <div class="eyebrow">Mjolnir UI Refresh</div>
+      <h1>更安静、更清晰、更有品牌感的设备管理体验</h1>
+      <p class="subtitle">交互预览稿 · 仅用于确认设计方向，不会修改当前应用。</p>
+    </div>
+    <div class="controls">
+      <span class="control-label">预览模式</span>
+      <div class="segmented" id="themeSwitch">
+        <button data-theme-choice="light" class="active">浅色</button>
+        <button data-theme-choice="dark">深色</button>
+      </div>
+      <button class="theme-btn" id="resetPreview">回到首页</button>
+    </div>
+  </header>
+
+  <section class="icon-grid" aria-label="应用图标方向">
+    <article class="icon-card" data-icon-choice="current">
+      <img src="../assets/branding/mjolnir.png" alt="锤子主图标">
+      <div class="icon-meta">
+        <strong>锤子图标 · 已采用</strong>
+        <span>实际版本进一步精修了石墨渐变、锤头高光、手柄阴影和信号弧线，桌面端与 Android 共用同一图形。</span>
+      </div>
+    </article>
+    <article class="icon-card selected" data-icon-choice="m-bolt">
+      <svg class="icon"><use href="#icon-m-bolt"></use></svg>
+      <div class="icon-meta">
+        <strong>备选 A · Thunder M</strong>
+        <span>以 M 字和闪电折线组合，保留深色与薄荷绿识别，在 32px 小尺寸仍清晰。</span>
+        <i class="recommend">备选方向</i>
+      </div>
+    </article>
+    <article class="icon-card" data-icon-choice="hammer">
+      <svg class="icon"><use href="#icon-hammer"></use></svg>
+      <div class="icon-meta">
+        <strong>锤子方向 · 已采用</strong>
+        <span>实际图标已在此基础上完成精修，保留品牌识别，同时通过圆润比例和信号元素降低“工具/破坏”感。</span>
+      </div>
+    </article>
+  </section>
+
+  <div class="preview-note">
+    <span class="tag">交互预览</span>
+    <span>切换顶部标签查看 首页 / 设备详情 / 文件管理 / 相册；点击设备卡片进入详情；点击动作卡片查看提示反馈。</span>
+  </div>
+
+  <section class="window" aria-label="Mjolnir 桌面端交互预览">
+    <div class="window-chrome">
+      <div class="traffic"><i></i><i></i><i></i></div>
+      <span class="chrome-title">Mjolnir</span>
+      <span class="chrome-status"><i class="status-dot"></i> scrcpy 已就绪 · USB 设备已连接</span>
+    </div>
+    <div class="appbar">
+      <span class="brand-mark" id="brandMark"><svg><use href="#icon-m-bolt"></use></svg></span>
+      <span class="brand-name">Mjolnir</span>
+      <nav class="appbar-nav" aria-label="页面预览">
+        <button class="active" data-view-target="home">设备列表</button>
+        <button data-view-target="device">设备详情</button>
+        <button data-view-target="files">文件管理</button>
+        <button data-view-target="gallery">相册</button>
+      </nav>
+      <div class="appbar-right">
+        <span class="pill good">小米 12 · 在线</span>
+        <button class="circle-btn" title="刷新" data-toast="已刷新设备状态">↻</button>
+        <button class="circle-btn" title="外观" data-toast="外观设置入口">◐</button>
+      </div>
+    </div>
+
+    <section class="view active" id="view-home">
+      <div class="home-layout">
+        <div class="hero-row">
+          <div>
+            <h2>设备</h2>
+            <p>管理已连接的 Android 设备，快速投屏、传文件或继续上次的连接。</p>
+          </div>
+          <div class="button-row">
+            <button class="btn ghost" data-toast="打开手动连接面板">手动连接</button>
+            <button class="btn ghost" data-toast="打开配对码面板">配对</button>
+            <button class="btn primary" data-toast="打开扫码配对二维码">扫码配对</button>
+          </div>
+        </div>
+
+        <div class="section-bar">
+          <strong>当前连接的设备 <span>· 1</span></strong>
+          <span>前台每 5 秒检测在线状态</span>
+        </div>
+        <div class="device-list">
+          <article class="device-row" data-open-view="device">
+            <div class="avatar"><svg><use href="#icon-m-bolt"></use></svg></div>
+            <div class="device-info">
+              <div class="device-name">工作手机 <span style="color:var(--muted);font-weight:500">· Xiaomi 12</span></div>
+              <div class="device-meta"><span>USB 已连接</span><i class="mini-dot"></i><span>192.168.1.22</span><i class="mini-dot"></i><span>Android 15</span><i class="mini-dot"></i><span>电量 78%</span></div>
+            </div>
+            <div class="device-actions">
+              <button class="round-action" title="投屏/控制" data-toast="启动 scrcpy 投屏">⌁</button>
+              <button class="round-action" title="进入详情">→</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="section-bar">
+          <strong>历史设备 <span>· 2</span></strong>
+          <span>仅本机记录</span>
+        </div>
+        <div class="device-list history">
+          <article class="device-row">
+            <div class="avatar"><svg><use href="#icon-hammer"></use></svg></div>
+            <div class="device-info">
+              <div class="device-name">客厅平板</div>
+              <div class="device-meta"><span>最后连接 2 天前</span><i class="mini-dot"></i><span>手动连接</span></div>
+            </div>
+            <div class="device-actions"><button class="btn" data-toast="重新连接客厅平板">连接</button><button class="round-action" title="更多">⋯</button></div>
+          </article>
+          <article class="device-row">
+            <div class="avatar"><svg><use href="#icon-m-bolt"></use></svg></div>
+            <div class="device-info">
+              <div class="device-name">测试机</div>
+              <div class="device-meta"><span>最后连接 5 天前</span><i class="mini-dot"></i><span>已配对无线设备</span></div>
+            </div>
+            <div class="device-actions"><button class="btn" data-toast="重新连接测试机">连接</button><button class="round-action" title="更多">⋯</button></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-device">
+      <div class="device-detail-layout">
+        <aside class="sidebar">
+          <div class="sidebar-profile">
+            <div class="avatar"><svg><use href="#icon-m-bolt"></use></svg></div>
+            <div>
+              <h3>Xiaomi 12</h3>
+              <div class="profile-remark">工作手机</div>
+              <div class="profile-badges"><span class="pill good">USB 已连接</span><span class="pill">Android 15</span></div>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat"><b>78%</b><span>电量</span></div>
+            <div class="stat"><b>86.4 GB</b><span>可用空间</span></div>
+            <div class="stat"><b>15</b><span>Android</span></div>
+            <div class="stat"><b>USB</b><span>传输方式</span></div>
+          </div>
+          <nav class="side-nav">
+            <button class="active" data-detail-target="quick"><svg width="17" height="17"><use href="#glyph-tools"/></svg>快捷功能</button>
+            <button data-detail-target="files"><svg width="17" height="17"><use href="#glyph-folder"/></svg>文件管理</button>
+            <button data-detail-target="gallery"><svg width="17" height="17"><use href="#glyph-image"/></svg>相册</button>
+          </nav>
+        </aside>
+        <div class="detail-content">
+          <div id="detail-quick">
+            <div class="detail-header">
+              <div>
+                <h2>快捷功能</h2>
+                <p>常用设备操作，不用在多个窗口之间来回切换。</p>
+              </div>
+              <div class="button-row">
+                <button class="btn" data-toast="打开 Mjolnir 手机端安装">安装手机端</button>
+                <button class="btn primary" data-toast="启动 scrcpy 投屏">投屏/控制</button>
+              </div>
+            </div>
+            <div class="action-groups">
+              <div>
+                <div class="action-group-title">画面与录制</div>
+                <div class="action-grid">
+                  <button class="action-card" data-toast="截图已保存到缓存目录"><div class="action-icon"><svg width="20" height="20"><use href="#glyph-screen"/></svg></div><strong>保存截图</strong><span>把当前手机屏幕保存到缓存目录</span></button>
+                  <button class="action-card" data-toast="开始录屏，最长 3 分钟"><div class="action-icon warn"><svg width="20" height="20"><use href="#glyph-screen"/></svg></div><strong>开始录屏</strong><span>录制手机屏幕，完成后自动保存</span></button>
+                  <button class="action-card" data-toast="已获取当前 Activity"><div class="action-icon blue"><svg width="20" height="20"><use href="#glyph-tools"/></svg></div><strong>当前 Activity</strong><span>查看应用名、包名和当前页面</span></button>
+                </div>
+              </div>
+              <div>
+                <div class="action-group-title">应用管理</div>
+                <div class="action-grid">
+                  <button class="action-card" data-toast="打开清除数据确认框"><div class="action-icon warn"><svg width="20" height="20"><use href="#glyph-tools"/></svg></div><strong>清除数据并重启</strong><span>清除当前应用数据后重新打开</span></button>
+                  <button class="action-card" data-toast="打开卸载确认框"><div class="action-icon danger"><svg width="20" height="20"><use href="#glyph-tools"/></svg></div><strong>卸载应用</strong><span>卸载当前前台应用及其数据</span></button>
+                  <button class="action-card" data-toast="导出当前应用的 APK"><div class="action-icon blue"><svg width="20" height="20"><use href="#glyph-folder"/></svg></div><strong>导出 APK</strong><span>导出当前应用，支持分包 APK</span></button>
+                </div>
+              </div>
+              <div class="drop-zone" data-toast="拖入 APK 开始安装">
+                <div class="drop-icon">＋</div>
+                <div><b>将 APK 拖到此页面安装到手机</b><span>只支持 .apk 文件；松开鼠标后开始安装</span></div>
+              </div>
+            </div>
+          </div>
+          <div id="detail-files" hidden>
+            <div class="detail-header">
+              <div><h2>文件管理</h2><p>直接浏览手机共享存储，支持上传、下载和多选操作。</p></div>
+              <div class="button-row"><button class="btn" data-toast="选择本地文件上传">上传</button><button class="btn primary" data-toast="新建文件夹">新建文件夹</button></div>
+            </div>
+            <div class="toolbar"><div class="breadcrumb">sdcard / Download</div><button class="btn ghost" data-toast="已在当前目录全选">多选</button><button class="circle-btn" data-toast="刷新当前目录">↻</button></div>
+            <div class="file-table">
+              <div class="file-head"><span></span><span>名称</span><span>大小</span><span>修改时间</span><span></span></div>
+              <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon"><svg width="15" height="15"><use href="#glyph-folder"/></svg></span><span>Android</span></div><span class="file-meta">文件夹</span><span class="file-meta">2026-12-21 10:14</span><span>⋯</span></div>
+              <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon"><svg width="15" height="15"><use href="#glyph-folder"/></svg></span><span>DCIM</span></div><span class="file-meta">文件夹</span><span class="file-meta">2026-12-21 09:42</span><span>⋯</span></div>
+              <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon" style="background:var(--blue-soft);color:var(--blue)">APK</span><span>mjolnir-test.apk</span></div><span class="file-meta">18.2 MB</span><span class="file-meta">2026-12-20 18:05</span><span>⋯</span></div>
+              <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon" style="background:var(--warning);opacity:.72">TXT</span><span>notes.txt</span></div><span class="file-meta">2.4 KB</span><span class="file-meta">2026-12-20 16:22</span><span>⋯</span></div>
+            </div>
+            <div class="drop-zone" style="margin-top:15px" data-toast="拖入文件上传到当前目录"><div class="drop-icon">⇧</div><div><b>拖入文件上传到当前目录</b><span>文件和文件夹会保存到 sdcard / Download</span></div></div>
+          </div>
+          <div id="detail-gallery" hidden>
+            <div class="gallery-top">
+              <h2>手机相册</h2>
+              <div class="segmented"><button class="active">全部</button><button>图片</button><button>视频</button></div>
+              <button class="btn ghost" data-toast="已开启多选">多选</button>
+              <button class="circle-btn" data-toast="相册已刷新">↻</button>
+            </div>
+            <div class="preview-note" style="margin-top:-4px"><span class="tag">快速预览</span><span>双击卡片调用 macOS Quick Look，右键可复制到剪贴板或本机。</span></div>
+            <div class="media-grid">
+              <article class="media-card" data-toast="Quick Look 预览 · IMG_2048.heic"><div class="thumb a">IMG</div><div class="media-info"><strong>IMG_2048.heic</strong><span>4032 × 3024 · 4.8 MB</span></div></article>
+              <article class="media-card" data-toast="Quick Look 预览 · 海边日落.jpg"><div class="thumb c">SUN</div><div class="media-info"><strong>海边日落.jpg</strong><span>4032 × 3024 · 6.1 MB</span></div></article>
+              <article class="media-card" data-toast="Quick Look 预览 · 旅行记录.mp4"><div class="thumb b"><span class="play-badge">▶</span><span class="video-badge">00:42</span></div><div class="media-info"><strong>旅行记录.mp4</strong><span>1920 × 1080 · 82.3 MB</span></div></article>
+              <article class="media-card" data-toast="Quick Look 预览 · IMG_2049.png"><div class="thumb d">IMG</div><div class="media-info"><strong>IMG_2049.png</strong><span>2048 × 1536 · 2.1 MB</span></div></article>
+              <article class="media-card" data-toast="Quick Look 预览 · 工作截图.png"><div class="thumb e">UI</div><div class="media-info"><strong>工作截图.png</strong><span>2560 × 1600 · 1.4 MB</span></div></article>
+              <article class="media-card" data-toast="Quick Look 预览 · 夜景.mp4"><div class="thumb f"><span class="play-badge">▶</span><span class="video-badge">01:18</span></div><div class="media-info"><strong>夜景.mp4</strong><span>3840 × 2160 · 142 MB</span></div></article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-files">
+      <div class="files-layout">
+        <div class="section-title"><h2>文件管理</h2><p style="color:var(--muted);font-size:13px;margin:0 0 16px">浏览手机共享存储，保持路径和处理进度清晰可见。</p></div>
+        <div class="toolbar"><button class="circle-btn" data-toast="返回上一级">←</button><div class="breadcrumb">sdcard / Download</div><button class="btn" data-toast="选择本地文件上传">上传</button><button class="btn primary" data-toast="新建文件夹">新建文件夹</button><button class="circle-btn" data-toast="已刷新">↻</button></div>
+        <div class="file-table">
+          <div class="file-head"><span></span><span>名称</span><span>大小</span><span>修改时间</span><span></span></div>
+          <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon"><svg width="15" height="15"><use href="#glyph-folder"/></svg></span><span>Android</span></div><span class="file-meta">文件夹</span><span class="file-meta">2026-12-21 10:14</span><span>⋯</span></div>
+          <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon"><svg width="15" height="15"><use href="#glyph-folder"/></svg></span><span>DCIM</span></div><span class="file-meta">文件夹</span><span class="file-meta">2026-12-21 09:42</span><span>⋯</span></div>
+          <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon"><svg width="15" height="15"><use href="#glyph-folder"/></svg></span><span>Documents</span></div><span class="file-meta">文件夹</span><span class="file-meta">2026-12-20 18:05</span><span>⋯</span></div>
+          <div class="file-row"><span class="checkbox"></span><div class="file-name"><span class="folder-icon" style="background:var(--blue-soft);color:var(--blue)">APK</span><span>mjolnir-test.apk</span></div><span class="file-meta">18.2 MB</span><span class="file-meta">2026-12-20 18:05</span><span>⋯</span></div>
+        </div>
+        <div class="drop-zone" style="margin-top:16px" data-toast="拖入文件上传到 sdcard / Download"><div class="drop-icon">⇧</div><div><b>拖入文件上传到当前目录</b><span>文件和文件夹会保存到 sdcard / Download</span></div></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-gallery">
+      <div class="gallery-layout">
+        <div class="gallery-top">
+          <h2>手机相册</h2>
+          <div class="segmented"><button class="active">全部</button><button>图片</button><button>视频</button></div>
+          <button class="btn ghost" data-toast="已开启多选">多选</button>
+          <button class="circle-btn" data-toast="相册已刷新">↻</button>
+        </div>
+        <div class="preview-note"><span class="tag">快速预览</span><span>双击调用 macOS Quick Look；右键复制到剪贴板或本机。</span></div>
+        <div class="media-grid">
+          <article class="media-card" data-toast="Quick Look 预览 · IMG_2048.heic"><div class="thumb a">IMG</div><div class="media-info"><strong>IMG_2048.heic</strong><span>4032 × 3024 · 4.8 MB</span></div></article>
+          <article class="media-card" data-toast="Quick Look 预览 · 海边日落.jpg"><div class="thumb c">SUN</div><div class="media-info"><strong>海边日落.jpg</strong><span>4032 × 3024 · 6.1 MB</span></div></article>
+          <article class="media-card" data-toast="Quick Look 预览 · 旅行记录.mp4"><div class="thumb b"><span class="play-badge">▶</span><span class="video-badge">00:42</span></div><div class="media-info"><strong>旅行记录.mp4</strong><span>1920 × 1080 · 82.3 MB</span></div></article>
+          <article class="media-card" data-toast="Quick Look 预览 · IMG_2049.png"><div class="thumb d">IMG</div><div class="media-info"><strong>IMG_2049.png</strong><span>2048 × 1536 · 2.1 MB</span></div></article>
+          <article class="media-card" data-toast="Quick Look 预览 · 工作截图.png"><div class="thumb e">UI</div><div class="media-info"><strong>工作截图.png</strong><span>2560 × 1600 · 1.4 MB</span></div></article>
+          <article class="media-card" data-toast="Quick Look 预览 · 夜景.mp4"><div class="thumb f"><span class="play-badge">▶</span><span class="video-badge">01:18</span></div><div class="media-info"><strong>夜景.mp4</strong><span>3840 × 2160 · 142 MB</span></div></article>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section class="style-notes" aria-label="设计说明">
+    <article class="note-card"><b>视觉层级</b><span>把“设备状态、主要动作、次要动作”拉开层级，减少多种高饱和颜色同时出现。</span></article>
+    <article class="note-card"><b>交互反馈</b><span>动作卡片和列表项使用轻微上浮与描边变化，危险操作继续使用红色确认，不把危险动作伪装成普通快捷操作。</span></article>
+    <article class="note-card"><b>品牌色</b><span>石墨深色 + 电光薄荷绿，与雷神之锤的“能量”语义一致，同时适合深浅色主题。</span><div class="swatches"><i style="background:#101a17"></i><i style="background:#39dda9"></i><i style="background:#5b84e6"></i><i style="background:#f1f5f3"></i></div></article>
+    <article class="note-card"><b>图标策略</b><span>主图标改为可缩放的几何标识；macOS 使用圆角方形，Android 使用同构的自适应图标和单色主题图标。</span></article>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  const root = document.documentElement;
+  const toast = document.getElementById('toast');
+  let toastTimer;
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+  }
+
+  document.querySelectorAll('[data-theme-choice]').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('[data-theme-choice]').forEach(b => b.classList.remove('active'));
+      button.classList.add('active');
+      root.dataset.theme = button.dataset.themeChoice === 'dark' ? 'dark' : '';
+    });
+  });
+
+  function setView(name) {
+    document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id === `view-${name}`));
+    document.querySelectorAll('[data-view-target]').forEach(button => button.classList.toggle('active', button.dataset.viewTarget === name));
+  }
+  document.querySelectorAll('[data-view-target]').forEach(button => button.addEventListener('click', () => setView(button.dataset.viewTarget)));
+  document.querySelectorAll('[data-open-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.openView)));
+
+  function setDetail(name) {
+    ['quick', 'files', 'gallery'].forEach(item => {
+      document.getElementById(`detail-${item}`).hidden = item !== name;
+    });
+    document.querySelectorAll('[data-detail-target]').forEach(button => button.classList.toggle('active', button.dataset.detailTarget === name));
+  }
+  document.querySelectorAll('[data-detail-target]').forEach(button => {
+    button.addEventListener('click', () => {
+      setDetail(button.dataset.detailTarget);
+      if (button.dataset.detailTarget === 'files') setView('device');
+      if (button.dataset.detailTarget === 'gallery') setView('device');
+    });
+  });
+
+  document.querySelectorAll('[data-toast]').forEach(element => {
+    element.addEventListener('click', event => {
+      event.stopPropagation();
+      showToast(element.dataset.toast);
+    });
+  });
+
+  const iconMarkup = {
+    'm-bolt': '<svg><use href="#icon-m-bolt"></use></svg>',
+    'hammer': '<svg><use href="#icon-hammer"></use></svg>',
+    'current': '<img src="../assets/branding/mjolnir.png" alt="当前图标">'
+  };
+  document.querySelectorAll('[data-icon-choice]').forEach(card => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('[data-icon-choice]').forEach(item => item.classList.remove('selected'));
+      card.classList.add('selected');
+      document.getElementById('brandMark').innerHTML = iconMarkup[card.dataset.iconChoice];
+    });
+  });
+
+  const initialView = location.hash.replace('#', '');
+  if (['home', 'device', 'files', 'gallery'].includes(initialView)) {
+    setView(initialView);
+  }
+
+  document.getElementById('resetPreview').addEventListener('click', () => {
+    history.replaceState(null, '', location.pathname);
+    setView('home');
+    showToast('已回到首页预览');
+  });
+</script>
+</body>
+</html>

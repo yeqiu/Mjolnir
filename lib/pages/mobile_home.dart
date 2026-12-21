@@ -321,63 +321,189 @@ class _MobileHomeState extends State<MobileHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _connectionPage(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Mjolnir')),
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Icon(
-                  Icons.wifi_tethering,
-                  size: 64,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  '连接电脑',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 20),
-                const Text('1. 在电脑端 Mjolnir 打开“扫码配对”'),
-                const SizedBox(height: 8),
-                const Text('2. 在手机开发者选项 > 无线调试中选择“使用二维码配对设备”'),
-                const SizedBox(height: 8),
-                const Text('3. 扫描电脑上的二维码，配对后电脑会自动连接'),
-                const SizedBox(height: 12),
-                const Text('也可以通过 USB 连接电脑并允许 USB 调试。'),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () async {
-                    try {
-                      await _platform.openDeveloperSettings();
-                    } catch (_) {
-                      unawaited(_toast('无法打开开发者选项'));
-                    }
-                  },
-                  icon: const Icon(Icons.settings),
-                  label: const Text('打开开发者选项'),
-                ),
-                const SizedBox(height: 12),
-                const Text('未通过 Mjolnir 连接', textAlign: TextAlign.center),
-              ],
+  Widget _brandTitle() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.asset(
+            'assets/branding/mjolnir_mark.png',
+            width: 26,
+            height: 26,
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Text('Mjolnir'),
+      ],
+    );
+  }
+
+  Widget _connectionStep(BuildContext context, int number, String text) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 25,
+          height: 25,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '$number',
+            style: TextStyle(
+              color: colors.onPrimaryContainer,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _connectionPage(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: _brandTitle()),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: Image.asset(
+                        'assets/branding/mjolnir_mark.png',
+                        width: 72,
+                        height: 72,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    '连接电脑',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    '让电脑端 Mjolnir 发现并连接这台设备',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _connectionStep(
+                            context,
+                            1,
+                            '在电脑端 Mjolnir 打开“扫码配对”',
+                          ),
+                          const SizedBox(height: 14),
+                          _connectionStep(
+                            context,
+                            2,
+                            '在手机开发者选项 > 无线调试中选择“使用二维码配对设备”',
+                          ),
+                          const SizedBox(height: 14),
+                          _connectionStep(
+                            context,
+                            3,
+                            '扫描电脑上的二维码，配对后电脑会自动连接',
+                          ),
+                          const SizedBox(height: 16),
+                          Divider(color: colors.outlineVariant),
+                          const SizedBox(height: 12),
+                          Text(
+                            '也可以通过 USB 连接电脑并允许 USB 调试。',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.link_off_rounded,
+                          size: 16,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          '未通过 Mjolnir 连接',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        try {
+                          await _platform.openDeveloperSettings();
+                        } catch (_) {
+                          unawaited(_toast('无法打开开发者选项'));
+                        }
+                      },
+                      icon: const Icon(Icons.settings_outlined),
+                      label: const Text('打开开发者选项'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _homePage(BuildContext context, MobileConnectionInfo info) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Mjolnir')),
+      appBar: AppBar(title: _brandTitle()),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -392,25 +518,52 @@ class _MobileHomeState extends State<MobileHome> with WidgetsBindingObserver {
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         children: [
-                          Icon(Icons.computer, size: 60, color: colors.primary),
-                          const SizedBox(height: 12),
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Icon(
+                              Icons.computer_rounded,
+                              size: 34,
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
                           Text(
                             '已连接电脑',
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            info.label,
-                            style: TextStyle(color: colors.primary),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              info.label,
+                              style: TextStyle(
+                                color: colors.onPrimaryContainer,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                           if (info.computerName.isNotEmpty) ...[
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             Text(
                               info.computerName,
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                           ],
+                          const SizedBox(height: 3),
                           Text(
                             info.platform,
                             style: Theme.of(context).textTheme.bodySmall,
@@ -419,31 +572,34 @@ class _MobileHomeState extends State<MobileHome> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    key: const Key('mobile-open-gallery'),
-                    onPressed: _disconnecting
-                        ? null
-                        : () => setState(() => _gallery = true),
-                    icon: const Icon(Icons.photo_library_outlined),
-                    label: const Text('传输图片/视频'),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton.icon(
+                      key: const Key('mobile-open-gallery'),
+                      onPressed: _disconnecting
+                          ? null
+                          : () => setState(() => _gallery = true),
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: const Text('传输图片/视频'),
+                    ),
                   ),
                   if (_transferring) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: _showProgress,
-                      icon: const Icon(Icons.sync),
+                      icon: const Icon(Icons.sync, size: 18),
                       label: const Text('查看传输进度'),
                     ),
                   ],
                   if (info.wireless) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     OutlinedButton.icon(
                       key: const Key('mobile-disconnect'),
                       onPressed: _transferring || _disconnecting
                           ? null
                           : _disconnect,
-                      icon: const Icon(Icons.link_off),
+                      icon: const Icon(Icons.link_off, size: 18),
                       label: Text(_disconnecting ? '正在断开连接…' : '断开连接'),
                     ),
                   ],
@@ -455,4 +611,6 @@ class _MobileHomeState extends State<MobileHome> with WidgetsBindingObserver {
       ),
     );
   }
+
+
 }

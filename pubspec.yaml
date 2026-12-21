@@ -71,6 +71,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
+    - assets/branding/mjolnir_mark.png
     - assets/platform_tools/adb_macos
     - assets/platform_tools/app_presentation.dex
     - assets/android_versions/10.png

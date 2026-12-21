@@ -1073,8 +1073,10 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             key: const Key('device-avatar'),
             message: canCustomize ? '点击查看系统信息，右击或拖入图片可自定义' : '查看系统信息',
             child: Material(
-              color: colors.secondaryContainer,
-              shape: const CircleBorder(),
+              color: colors.surfaceContainerHighest,
+              shape: CircleBorder(
+                side: BorderSide(color: colors.outlineVariant),
+              ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 customBorder: const CircleBorder(),
@@ -1086,11 +1088,11 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                   alignment: Alignment.center,
                   children: [
                     SizedBox.square(
-                      dimension: 68,
+                      dimension: 72,
                       child: Center(
                         child: AndroidVersionAvatar(
                           version: widget.device.androidVersion,
-                          radius: 34,
+                          radius: 36,
                           customIcon: widget.customIcon,
                         ),
                       ),
@@ -1137,50 +1139,84 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         ? widget.device.storageText!
         : '存储信息未知';
     return Container(
-      width: 230,
+      width: 270,
       color: colors.surfaceContainerLow,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
             child: Row(
               children: [
                 IconButton(
                   tooltip: '返回设备列表',
                   onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back),
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.surface,
+                    side: BorderSide(color: colors.outlineVariant),
+                  ),
+                  icon: const Icon(Icons.arrow_back, size: 19),
                 ),
                 const Spacer(),
                 if (_recordingSession != null)
-                  const Padding(
-                    padding: EdgeInsets.only(right: 8),
-                    child: Icon(
-                      Icons.fiber_manual_record,
-                      color: Colors.red,
-                      size: 16,
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.errorContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.fiber_manual_record,
+                            color: colors.error,
+                            size: 12,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '录屏中',
+                            style: TextStyle(
+                              color: colors.onErrorContainer,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
             ),
           ),
+          const SizedBox(height: 10),
           Center(child: _buildDeviceAvatar(context)),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              widget.device.displayTitle,
-              key: const Key('device-original-name'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 184),
+                child: Text(
+                  widget.device.displayTitle,
+                  key: const Key('device-original-name'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Column(
               children: [
                 if (widget.remark case final String remark) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Tooltip(
                     message: remark,
                     child: Text(
@@ -1189,23 +1225,48 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: colors.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
-                const SizedBox(height: 8),
+                if (widget.device.state == 'device') ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      widget.device.transportLabel,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onPrimaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
                 _SidebarInfoLine(
                   key: const Key('device-system-line'),
                   text: systemLine,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 _SidebarInfoLine(
                   key: const Key('device-battery-line'),
                   text: '电量 ${battery == null ? '--' : '$battery%'}',
-                  color: battery != null && battery < 20 ? Colors.red : null,
+                  color: battery != null && battery < 20
+                      ? colors.error
+                      : null,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 _SidebarInfoLine(
                   key: const Key('device-storage-line'),
                   text: storageLine,
@@ -1213,9 +1274,9 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(
               children: [
                 _SidebarItem(
@@ -1246,13 +1307,50 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     );
   }
 
+  Widget _buildQuickActionGroup(
+    BuildContext context,
+    String label,
+    List<Widget> actions,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 760 ? 3 : 2;
+        const spacing = 12.0;
+        final cardWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 9),
+            Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final action in actions)
+                  SizedBox(width: cardWidth, height: 84, child: action),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildQuickActions(BuildContext context) {
     final recording = _recordingSession != null;
     final colors = Theme.of(context).colorScheme;
     final content = Padding(
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1265,10 +1363,12 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                       '快捷功能',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
-                      '将 APK 拖到此页面安装到手机',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      '常用设备操作，不在多个窗口之间来回切换。',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -1279,26 +1379,23 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
               ],
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           ?widget.quickActionStatus,
-          if (_actionBusy) const LinearProgressIndicator(),
-          const SizedBox(height: 20),
+          if (_actionBusy)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: LinearProgressIndicator(),
+            ),
+          const SizedBox(height: 8),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = (constraints.maxWidth / 210).floor().clamp(
-                  2,
-                  4,
-                );
-                return GridView.count(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 1.15,
-                  children: [
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                children: [
+                  _buildQuickActionGroup(context, '画面与录制', [
                     _QuickActionCard(
                       icon: Icons.photo_camera_outlined,
-                      color: Colors.blue,
+                      color: colors.primary,
                       title: '保存截图',
                       subtitle: '保存当前屏幕到缓存目录',
                       onTap: _actionBusy ? null : _saveScreenshot,
@@ -1307,43 +1404,95 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                       icon: recording
                           ? Icons.stop_circle_outlined
                           : Icons.videocam_outlined,
-                      color: recording ? Colors.red : Colors.deepOrange,
+                      color: recording
+                          ? colors.error
+                          : const Color(0xffe4a43b),
                       title: recording ? '结束录屏' : '开始录屏',
                       subtitle: recording ? '结束并保存到缓存目录' : '最长 3 分钟',
                       onTap: _actionBusy ? null : _toggleRecording,
                     ),
+                  ]),
+                  const SizedBox(height: 20),
+                  _buildQuickActionGroup(context, '应用管理', [
                     _QuickActionCard(
                       icon: Icons.restart_alt,
-                      color: Colors.teal,
+                      color: const Color(0xffd99a36),
                       title: '清除数据并重启',
                       subtitle: '清除当前前台应用数据并重新打开',
                       onTap: _actionBusy ? null : _clearCurrentAppAndRestart,
                     ),
                     _QuickActionCard(
                       icon: Icons.layers_outlined,
-                      color: Colors.amber.shade700,
+                      color: colors.secondary,
                       title: '当前 Activity',
                       subtitle: '查看当前前台应用和页面',
                       onTap: _actionBusy ? null : _showCurrentActivity,
                     ),
                     _QuickActionCard(
                       icon: Icons.delete_forever_outlined,
-                      color: Colors.red.shade700,
+                      color: colors.error,
                       title: '卸载应用',
                       subtitle: '卸载当前前台应用及其数据',
                       onTap: _actionBusy ? null : _uninstallCurrentApp,
                     ),
                     _QuickActionCard(
                       icon: Icons.file_download_outlined,
-                      color: Colors.indigo,
+                      color: colors.secondary,
                       title: '导出 APK',
                       subtitle: '导出当前应用，支持分包 APK\nPlay 应用需目标设备登录同一 Google 账号',
-                      subtitleMaxLines: 3,
                       onTap: _actionBusy ? null : _exportCurrentApk,
                     ),
-                  ],
-                );
-              },
+                  ]),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer.withValues(alpha: .42),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: colors.primary.withValues(alpha: .42),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.add_rounded,
+                            color: colors.onPrimaryContainer,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '将 APK 拖到此页面安装到手机',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '只支持 .apk 文件，松开鼠标后开始安装',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -1383,7 +1532,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                     child: Container(
                       margin: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: colors.primaryContainer.withValues(alpha: 0.9),
+                        color: colors.primaryContainer.withValues(alpha: 0.94),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: colors.primary, width: 2),
                       ),
@@ -1418,10 +1567,79 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     final colors = Theme.of(context).colorScheme;
     final displayPath = _fileService.describePath(_phonePath);
     final content = Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '文件管理',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '浏览手机共享存储，上传、下载和多选操作。',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed:
+                        _fileOperation != null ||
+                            _filesLoading ||
+                            _fileSelectionMode
+                        ? null
+                        : _uploadFiles,
+                    icon: const Icon(Icons.upload_file, size: 18),
+                    label: const Text('上传'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('file-select-mode'),
+                    onPressed:
+                        _fileOperation != null ||
+                            _filesLoading ||
+                            _entries.isEmpty
+                        ? null
+                        : _toggleFileSelectionMode,
+                    icon: Icon(
+                      _fileSelectionMode ? Icons.close : Icons.checklist,
+                      size: 18,
+                    ),
+                    label: Text(_fileSelectionMode ? '退出多选' : '多选'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed:
+                        _fileOperation != null ||
+                            _filesLoading ||
+                            _fileSelectionMode
+                        ? null
+                        : _createFolder,
+                    icon: const Icon(
+                      Icons.create_new_folder_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('新建文件夹'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               IconButton(
@@ -1431,34 +1649,58 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                         _fileOperation != null
                     ? null
                     : _goUp,
-                icon: const Icon(Icons.arrow_back),
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surfaceContainerLow,
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                icon: const Icon(Icons.arrow_back, size: 19),
               ),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayPath,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(
-                      _phonePath,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.folder_outlined,
+                        size: 18,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayPath,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              _phonePath,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: '刷新',
-                onPressed: _filesLoading || _fileOperation != null
-                    ? null
-                    : () => _loadFiles(announce: true),
-                icon: const Icon(Icons.refresh),
-              ),
+              const SizedBox(width: 8),
               IconButton(
                 tooltip: '主页',
                 onPressed:
@@ -1466,39 +1708,28 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                         _fileOperation != null
                     ? null
                     : _goHome,
-                icon: const Icon(Icons.home_outlined),
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surfaceContainerLow,
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                icon: const Icon(Icons.home_outlined, size: 19),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                key: const Key('file-select-mode'),
-                onPressed:
-                    _fileOperation != null || _filesLoading || _entries.isEmpty
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: '刷新',
+                onPressed: _filesLoading || _fileOperation != null
                     ? null
-                    : _toggleFileSelectionMode,
-                icon: Icon(_fileSelectionMode ? Icons.close : Icons.checklist),
-                label: Text(_fileSelectionMode ? '退出多选' : '多选'),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed:
-                    _fileOperation != null ||
-                        _filesLoading ||
-                        _fileSelectionMode
-                    ? null
-                    : _uploadFiles,
-                icon: const Icon(Icons.upload_file),
-                label: const Text('上传'),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.tonalIcon(
-                onPressed:
-                    _fileOperation != null ||
-                        _filesLoading ||
-                        _fileSelectionMode
-                    ? null
-                    : _createFolder,
-                icon: const Icon(Icons.create_new_folder_outlined),
-                label: const Text('新建文件夹'),
+                    : () => _loadFiles(announce: true),
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surfaceContainerLow,
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                icon: _filesLoading
+                    ? const SizedBox.square(
+                        dimension: 17,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh, size: 19),
               ),
             ],
           ),
@@ -1507,8 +1738,11 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
+                color: colors.primaryContainer.withValues(alpha: .55),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: colors.primary.withValues(alpha: .28),
+                ),
               ),
               child: Wrap(
                 spacing: 8,
@@ -1518,7 +1752,9 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                   Text(
                     '已选择 ${_selectedFilePaths.length} 项',
                     key: const Key('file-selected-count'),
-                    style: Theme.of(context).textTheme.labelLarge,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
                   ),
                   TextButton(
                     key: const Key('file-select-all'),
@@ -1539,7 +1775,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                         _fileOperation == null && _selectedFilePaths.isNotEmpty
                         ? _copySelectedEntriesToComputer
                         : null,
-                    icon: const Icon(Icons.download_outlined),
+                    icon: const Icon(Icons.download_outlined, size: 17),
                     label: const Text('复制到本机'),
                   ),
                   OutlinedButton.icon(
@@ -1548,7 +1784,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                         _fileOperation == null && _selectedFilePaths.isNotEmpty
                         ? _deleteSelectedEntries
                         : null,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_outline, size: 17),
                     label: const Text('删除'),
                   ),
                 ],
@@ -1556,18 +1792,40 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             ),
           ],
           const SizedBox(height: 12),
-          if (_filesLoading) const LinearProgressIndicator(),
+          if (_filesLoading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: LinearProgressIndicator(),
+            ),
           if (_fileOperation != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(_fileOperation!),
+            Container(
+              margin: const EdgeInsets.only(bottom: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: colors.secondaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _fileOperation!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.onSecondaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           if (_filesError != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(_filesError!, style: TextStyle(color: colors.error)),
+            Container(
+              margin: const EdgeInsets.only(bottom: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: colors.errorContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _filesError!,
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
             ),
-          const SizedBox(height: 8),
           Expanded(
             child: Card(
               margin: EdgeInsets.zero,
@@ -1606,41 +1864,114 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                                       _copyEntryToComputer(entry);
                                     }
                                   },
-                            child: Row(
-                              children: [
-                                if (_fileSelectionMode)
-                                  Checkbox(
-                                    key: ValueKey('file-select-${entry.name}'),
-                                    value: selected,
-                                    onChanged: _fileOperation == null
-                                        ? (_) => _toggleFileSelection(entry)
-                                        : null,
-                                  ),
-                                Expanded(
-                                  child: ListTile(
-                                    leading: Icon(
-                                      entry.isDirectory
-                                          ? Icons.folder
-                                          : Icons.insert_drive_file_outlined,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              child: Row(
+                                children: [
+                                  if (_fileSelectionMode)
+                                    Checkbox(
+                                      key: ValueKey(
+                                        'file-select-${entry.name}',
+                                      ),
+                                      value: selected,
+                                      onChanged: _fileOperation == null
+                                          ? (_) => _toggleFileSelection(entry)
+                                          : null,
+                                    ),
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
                                       color: entry.isDirectory
-                                          ? Colors.blue
-                                          : colors.onSurfaceVariant,
+                                          ? colors.primaryContainer
+                                          : colors.secondaryContainer,
+                                      borderRadius: BorderRadius.circular(9),
                                     ),
-                                    title: Text(
-                                      entry.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      '${entry.isDirectory ? '文件夹' : formatFileSize(entry.size)} · ${formatFileTime(entry.modified)}',
+                                    child: Icon(
+                                      entry.isDirectory
+                                          ? Icons.folder_outlined
+                                          : Icons.insert_drive_file_outlined,
+                                      size: 18,
+                                      color: entry.isDirectory
+                                          ? colors.onPrimaryContainer
+                                          : colors.onSecondaryContainer,
                                     ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 11),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          entry.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleSmall,
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '${entry.isDirectory ? '文件夹' : formatFileSize(entry.size)} · ${formatFileTime(entry.modified)}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    entry.isDirectory
+                                        ? Icons.chevron_right
+                                        : Icons.more_horiz,
+                                    size: 18,
+                                    color: colors.onSurfaceVariant.withValues(
+                                      alpha: .72,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         );
                       },
                     ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer.withValues(alpha: .34),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: colors.primary.withValues(alpha: .34),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.upload_file_outlined,
+                  size: 18,
+                  color: colors.onPrimaryContainer,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    '拖入文件上传到当前目录',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onPrimaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1708,18 +2039,25 @@ class _SidebarInfoLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final colors = Theme.of(context).colorScheme;
+    return Container(
       width: double.infinity,
-      height: 18,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Center(
         child: Text(
           text,
           textAlign: TextAlign.center,
-          maxLines: 1,
-          softWrap: false,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: color ?? colors.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -1749,22 +2087,24 @@ class _SidebarItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               Icon(
                 icon,
+                size: 19,
                 color: selected
                     ? colors.onPrimaryContainer
                     : colors.onSurfaceVariant,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: selected
                       ? colors.onPrimaryContainer
-                      : colors.onSurface,
+                      : colors.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ],
@@ -1781,7 +2121,6 @@ class _QuickActionCard extends StatelessWidget {
     required this.color,
     required this.title,
     required this.subtitle,
-    this.subtitleMaxLines = 2,
     required this.onTap,
   });
 
@@ -1789,42 +2128,54 @@ class _QuickActionCard extends StatelessWidget {
   final Color color;
   final String title;
   final String subtitle;
-  final int subtitleMaxLines;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 28),
+              Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: .13),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(icon, color: color, size: 16),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 subtitle,
-                textAlign: TextAlign.center,
-                maxLines: subtitleMaxLines,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.35,
+                ),
               ),
             ],
           ),

@@ -31,11 +31,11 @@ void main() {
     var app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(
       app.darkTheme!.snackBarTheme.backgroundColor,
-      const Color(0xff292a31),
+      const Color(0xff17231f),
     );
     expect(
       app.darkTheme!.snackBarTheme.contentTextStyle!.color,
-      const Color(0xfff0f0f7),
+      const Color(0xffeff8f4),
     );
 
     await tester.pumpWidget(
@@ -47,10 +47,10 @@ void main() {
       ),
     );
     app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.theme!.snackBarTheme.backgroundColor, const Color(0xfff0f1f6));
+    expect(app.theme!.snackBarTheme.backgroundColor, const Color(0xfff7fbf9));
     expect(
       app.theme!.snackBarTheme.contentTextStyle!.color,
-      const Color(0xff20212a),
+      const Color(0xff17201d),
     );
     await tester.pumpWidget(const SizedBox());
   });

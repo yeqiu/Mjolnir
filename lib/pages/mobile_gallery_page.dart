@@ -123,21 +123,61 @@ class _MobileGalleryPageState extends State<MobileGalleryPage> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
+                  Container(
                     width: double.infinity,
-                    child: Text(
-                      '已选择 ${_selected.length} 项 · 长按拖动可连续选择',
-                      style: theme.textTheme.bodySmall,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _selected.isEmpty
+                          ? theme.colorScheme.surfaceContainerLow
+                          : theme.colorScheme.primaryContainer.withValues(
+                              alpha: .55,
+                            ),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _selected.isEmpty
+                            ? theme.colorScheme.outlineVariant
+                            : theme.colorScheme.primary.withValues(alpha: .35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.touch_app_outlined,
+                          size: 17,
+                          color: _selected.isEmpty
+                              ? theme.colorScheme.onSurfaceVariant
+                              : theme.colorScheme.onPrimaryContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '已选择 ${_selected.length} 项 · 长按拖动可连续选择',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: _selected.isEmpty
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : theme.colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (_access == 'partial')
-                    TextButton(
-                      onPressed: _loading ? null : _load,
-                      child: const Text('仅能访问部分照片，管理读取权限'),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: TextButton.icon(
+                        onPressed: _loading ? null : _load,
+                        icon: const Icon(Icons.photo_library_outlined, size: 16),
+                        label: const Text('仅能访问部分照片，管理读取权限'),
+                      ),
                     ),
                 ],
               ),
@@ -177,6 +217,7 @@ class _MobileGalleryPageState extends State<MobileGalleryPage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: SizedBox(
                   width: double.infinity,
+                  height: 48,
                   child: widget.transferring
                       ? FilledButton.icon(
                           onPressed: widget.onProgress,
@@ -229,8 +270,8 @@ class _MobileMediaGridState extends State<_MobileMediaGrid>
   final _gridKey = GlobalKey();
   int _columns = 3;
   double _cell = 100;
-  static const _gap = 3.0;
-  static const _padding = 4.0;
+  static const _gap = 8.0;
+  static const _padding = 10.0;
   Offset? _dragPosition;
   int? _anchor;
   bool _adding = true;
@@ -406,8 +447,19 @@ class _MobileMediaTileState extends State<_MobileMediaTile> {
       label: widget.item.displayName,
       selected: widget.selected,
       button: true,
-      child: GestureDetector(
-        onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: widget.selected ? colors.primary : colors.outlineVariant,
+            width: widget.selected ? 1.8 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: GestureDetector(
+          onTap: widget.onTap,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -479,7 +531,8 @@ class _MobileMediaTileState extends State<_MobileMediaTile> {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
