@@ -35,6 +35,8 @@ String formatFileTime(DateTime value) {
 
 enum _DeviceAvatarAction { setRemark, changeIcon }
 
+enum _FileEntryAction { copyToComputer, rename, delete }
+
 class DeviceDetailPage extends StatefulWidget {
   const DeviceDetailPage({
     super.key,
@@ -82,6 +84,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   int _fileRequest = 0;
   String? _filesError;
   String? _fileOperation;
+  double? _fileOperationProgress;
   bool _isDragging = false;
   bool _isDraggingApk = false;
   bool _fileSelectionMode = false;
@@ -123,6 +126,14 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
 
   void _notice(String message, {String? directory}) {
     if (mounted) showOperationNotice(context, message, directory: directory);
+  }
+
+  void _setFileOperation(String? operation, {double? progress}) {
+    if (!mounted) return;
+    setState(() {
+      _fileOperation = operation;
+      _fileOperationProgress = operation == null ? null : progress;
+    });
   }
 
   Future<void> _showSavedFile(String title, File file) =>
@@ -552,30 +563,37 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   Future<void> _uploadLocalPaths(List<String> paths) async {
     if (_fileOperation != null || paths.isEmpty) return;
     final targetDirectory = _phonePath;
-    setState(() => _fileOperation = '正在上传 0/${paths.length}…');
+    _setFileOperation('正在上传 0/${paths.length}…', progress: 0);
     var uploaded = 0;
+    var processed = 0;
     try {
       for (var index = 0; index < paths.length; index++) {
         final path = paths[index];
-        final type = await FileSystemEntity.type(path, followLinks: true);
-        if (type == FileSystemEntityType.file) {
-          await _fileService.upload(File(path), targetDirectory);
-        } else if (type == FileSystemEntityType.directory) {
-          await _fileService.uploadDirectory(Directory(path), targetDirectory);
-        } else {
-          continue;
-        }
-        uploaded++;
-        if (mounted) {
-          setState(() => _fileOperation = '正在上传 $uploaded/${paths.length}…');
+        try {
+          final type = await FileSystemEntity.type(path, followLinks: true);
+          if (type == FileSystemEntityType.file) {
+            await _fileService.upload(File(path), targetDirectory);
+          } else if (type == FileSystemEntityType.directory) {
+            await _fileService.uploadDirectory(
+              Directory(path),
+              targetDirectory,
+            );
+          } else {
+            continue;
+          }
+          uploaded++;
+        } finally {
+          processed++;
+          _setFileOperation(
+            '正在上传 $uploaded/${paths.length}…',
+            progress: processed / paths.length,
+          );
         }
       }
-      if (mounted) {
-        setState(
-          () => _fileOperation =
-              '已上传 $uploaded 项到 ${_fileService.describePath(targetDirectory)}',
-        );
-      }
+      _setFileOperation(
+        '已上传 $uploaded 项到 ${_fileService.describePath(targetDirectory)}',
+        progress: 1,
+      );
       _directoryCache.clear();
       _notice(
         '已上传 $uploaded/${paths.length} 项到 ${_fileService.describePath(targetDirectory)}',
@@ -584,14 +602,14 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     } catch (error) {
       if (mounted) {
         _directoryCache.clear();
-        setState(() => _fileOperation = '上传失败：$error');
+        _setFileOperation('上传失败：$error');
         unawaited(_loadFiles());
         _notice('已上传 $uploaded/${paths.length} 项，上传失败：$error');
       }
     } finally {
       if (mounted) {
         await Future<void>.delayed(const Duration(seconds: 2));
-        if (mounted) setState(() => _fileOperation = null);
+        _setFileOperation(null);
       }
     }
   }
@@ -610,17 +628,17 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
 
   Future<void> _copyEntryToComputer(AndroidFileEntry entry) async {
     if (_fileOperation != null) return;
-    setState(() => _fileOperation = '正在复制 ${entry.name} 到本机…');
+    _setFileOperation('正在复制 ${entry.name} 到本机…');
     FileSystemEntity? copied;
     try {
       copied = await _copyEntryToComputerInternal(entry);
     } catch (error) {
       if (mounted) {
-        setState(() => _fileOperation = '复制到本机失败：$error');
+        _setFileOperation('复制到本机失败：$error');
         _notice('复制到本机失败：$error');
       }
     } finally {
-      if (mounted) setState(() => _fileOperation = null);
+      _setFileOperation(null);
     }
     if (copied == null || !mounted) return;
     if (copied is Directory) {
@@ -636,26 +654,31 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         .where((entry) => _selectedFilePaths.contains(entry.path))
         .toList();
     if (selected.isEmpty) return;
-    setState(() => _fileOperation = '正在复制 0/${selected.length} 到本机…');
+    _setFileOperation(
+      '正在复制 0/${selected.length} 到本机…',
+      progress: 0,
+    );
     final failures = <String>[];
     var copied = 0;
+    var completed = 0;
     await runTransferBatch(selected, (entry) async {
       try {
         await _copyEntryToComputerInternal(entry);
         copied++;
       } catch (error) {
         failures.add('${entry.name}：$error');
-      }
-      if (mounted) {
-        setState(
-          () => _fileOperation =
-              '正在复制 ${copied + failures.length}/${selected.length} 到本机…',
+      } finally {
+        completed++;
+        _setFileOperation(
+          '正在复制 $completed/${selected.length} 到本机…',
+          progress: completed / selected.length,
         );
       }
     });
     if (!mounted) return;
     setState(() {
       _fileOperation = null;
+      _fileOperationProgress = null;
       _fileSelectionMode = false;
       _selectedFilePaths.clear();
     });
@@ -697,27 +720,33 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _fileOperation = '正在删除 0/${selected.length}…');
+    _setFileOperation('正在删除 0/${selected.length}…', progress: 0);
     final failures = <String>[];
     var deleted = 0;
+    var completed = 0;
     for (var index = 0; index < selected.length; index++) {
       final entry = selected[index];
-      if (mounted) {
-        setState(
-          () => _fileOperation =
-              '正在删除 ${index + 1}/${selected.length}：${entry.name}',
-        );
-      }
+      _setFileOperation(
+        '正在删除 ${index + 1}/${selected.length}：${entry.name}',
+        progress: completed / selected.length,
+      );
       try {
         await _fileService.delete(entry.path);
         deleted++;
       } catch (error) {
         failures.add('${entry.name}：$error');
+      } finally {
+        completed++;
+        _setFileOperation(
+          '正在删除 $completed/${selected.length}…',
+          progress: completed / selected.length,
+        );
       }
     }
     if (!mounted) return;
     setState(() {
       _fileOperation = null;
+      _fileOperationProgress = null;
       _fileSelectionMode = false;
       _selectedFilePaths.clear();
     });
@@ -735,6 +764,29 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     }
   }
 
+  List<PopupMenuEntry<_FileEntryAction>> _fileEntryMenuItems() => const [
+    PopupMenuItem(
+      value: _FileEntryAction.copyToComputer,
+      child: Text('复制到本机'),
+    ),
+    PopupMenuItem(value: _FileEntryAction.rename, child: Text('重命名')),
+    PopupMenuItem(value: _FileEntryAction.delete, child: Text('删除')),
+  ];
+
+  Future<void> _handleFileEntryAction(
+    AndroidFileEntry entry,
+    _FileEntryAction action,
+  ) async {
+    switch (action) {
+      case _FileEntryAction.copyToComputer:
+        await _copyEntryToComputer(entry);
+      case _FileEntryAction.rename:
+        await _renameEntry(entry);
+      case _FileEntryAction.delete:
+        await _deleteEntry(entry);
+    }
+  }
+
   Future<void> _showEntryContextMenu(
     AndroidFileEntry entry,
     Offset globalPosition,
@@ -742,7 +794,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (overlay == null) return;
-    final selected = await showMenu<String>(
+    final selected = await showMenu<_FileEntryAction>(
       context: context,
       position: RelativeRect.fromLTRB(
         globalPosition.dx,
@@ -750,21 +802,10 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         overlay.size.width - globalPosition.dx,
         overlay.size.height - globalPosition.dy,
       ),
-      items: const [
-        PopupMenuItem(value: 'copy', child: Text('复制到本机')),
-        PopupMenuItem(value: 'rename', child: Text('重命名')),
-        PopupMenuItem(value: 'delete', child: Text('删除')),
-      ],
+      items: _fileEntryMenuItems(),
     );
     if (!mounted || selected == null) return;
-    switch (selected) {
-      case 'copy':
-        await _copyEntryToComputer(entry);
-      case 'rename':
-        await _renameEntry(entry);
-      case 'delete':
-        await _deleteEntry(entry);
-    }
+    await _handleFileEntryAction(entry, selected);
   }
 
   Future<void> _createFolder() async {
@@ -1571,6 +1612,24 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
               ),
             ],
           ),
+          if (_fileOperation case final operation?) ...[
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              key: const Key('file-operation-progress'),
+              value: _fileOperationProgress,
+            ),
+            const SizedBox(height: 7),
+            Text(
+              operation,
+              key: const Key('file-operation-label'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
@@ -1728,22 +1787,6 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
               padding: EdgeInsets.only(bottom: 8),
               child: LinearProgressIndicator(),
             ),
-          if (_fileOperation != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 9),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: colors.secondaryContainer,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                _fileOperation!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSecondaryContainer,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
           if (_filesError != null)
             Container(
               margin: const EdgeInsets.only(bottom: 9),
@@ -1857,15 +1900,46 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                                       ],
                                     ),
                                   ),
-                                  Icon(
-                                    entry.isDirectory
-                                        ? Icons.chevron_right
-                                        : Icons.more_horiz,
-                                    size: 18,
-                                    color: colors.onSurfaceVariant.withValues(
-                                      alpha: .72,
-                                    ),
-                                  ),
+                                  if (!_fileSelectionMode)
+                                    if (entry.isDirectory)
+                                      Icon(
+                                        Icons.chevron_right,
+                                        size: 18,
+                                        color: colors.onSurfaceVariant
+                                            .withValues(alpha: .72),
+                                      )
+                                    else
+                                      PopupMenuButton<_FileEntryAction>(
+                                        key: ValueKey(
+                                          'file-more-${entry.name}',
+                                        ),
+                                        tooltip: '更多操作',
+                                        enabled:
+                                            _fileOperation == null &&
+                                            !_filesLoading,
+                                        itemBuilder: (_) =>
+                                            _fileEntryMenuItems(),
+                                        onSelected: (action) {
+                                          unawaited(
+                                            _handleFileEntryAction(
+                                              entry,
+                                              action,
+                                            ),
+                                          );
+                                        },
+                                        child: SizedBox(
+                                          width: 34,
+                                          height: 34,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.more_horiz,
+                                              size: 18,
+                                              color: colors.onSurfaceVariant
+                                                  .withValues(alpha: .72),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                 ],
                               ),
                             ),
