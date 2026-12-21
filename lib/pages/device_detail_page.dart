@@ -1262,9 +1262,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                 _SidebarInfoLine(
                   key: const Key('device-battery-line'),
                   text: '电量 ${battery == null ? '--' : '$battery%'}',
-                  color: battery != null && battery < 20
-                      ? colors.error
-                      : null,
+                  color: battery != null && battery < 20 ? colors.error : null,
                 ),
                 const SizedBox(height: 6),
                 _SidebarInfoLine(
@@ -1307,43 +1305,6 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     );
   }
 
-  Widget _buildQuickActionGroup(
-    BuildContext context,
-    String label,
-    List<Widget> actions,
-  ) {
-    final colors = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 760 ? 3 : 2;
-        const spacing = 12.0;
-        final cardWidth =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 9),
-            Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (final action in actions)
-                  SizedBox(width: cardWidth, height: 84, child: action),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   Widget _buildQuickActions(BuildContext context) {
     final recording = _recordingSession != null;
     final colors = Theme.of(context).colorScheme;
@@ -1366,9 +1327,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                     const SizedBox(height: 5),
                     Text(
                       '常用设备操作，不在多个窗口之间来回切换。',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colors.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -1392,57 +1352,78 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Column(
                 children: [
-                  _buildQuickActionGroup(context, '画面与录制', [
-                    _QuickActionCard(
-                      icon: Icons.photo_camera_outlined,
-                      color: colors.primary,
-                      title: '保存截图',
-                      subtitle: '保存当前屏幕到缓存目录',
-                      onTap: _actionBusy ? null : _saveScreenshot,
-                    ),
-                    _QuickActionCard(
-                      icon: recording
-                          ? Icons.stop_circle_outlined
-                          : Icons.videocam_outlined,
-                      color: recording
-                          ? colors.error
-                          : const Color(0xffe4a43b),
-                      title: recording ? '结束录屏' : '开始录屏',
-                      subtitle: recording ? '结束并保存到缓存目录' : '最长 3 分钟',
-                      onTap: _actionBusy ? null : _toggleRecording,
-                    ),
-                  ]),
-                  const SizedBox(height: 20),
-                  _buildQuickActionGroup(context, '应用管理', [
-                    _QuickActionCard(
-                      icon: Icons.restart_alt,
-                      color: const Color(0xffd99a36),
-                      title: '清除数据并重启',
-                      subtitle: '清除当前前台应用数据并重新打开',
-                      onTap: _actionBusy ? null : _clearCurrentAppAndRestart,
-                    ),
-                    _QuickActionCard(
-                      icon: Icons.layers_outlined,
-                      color: colors.secondary,
-                      title: '当前 Activity',
-                      subtitle: '查看当前前台应用和页面',
-                      onTap: _actionBusy ? null : _showCurrentActivity,
-                    ),
-                    _QuickActionCard(
-                      icon: Icons.delete_forever_outlined,
-                      color: colors.error,
-                      title: '卸载应用',
-                      subtitle: '卸载当前前台应用及其数据',
-                      onTap: _actionBusy ? null : _uninstallCurrentApp,
-                    ),
-                    _QuickActionCard(
-                      icon: Icons.file_download_outlined,
-                      color: colors.secondary,
-                      title: '导出 APK',
-                      subtitle: '导出当前应用，支持分包 APK\nPlay 应用需目标设备登录同一 Google 账号',
-                      onTap: _actionBusy ? null : _exportCurrentApk,
-                    ),
-                  ]),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final columns = constraints.maxWidth >= 640 ? 3 : 2;
+                      const spacing = 12.0;
+                      final cardWidth =
+                          (constraints.maxWidth - spacing * (columns - 1)) /
+                          columns;
+                      final actions = [
+                        _QuickActionCard(
+                          icon: Icons.photo_camera_outlined,
+                          color: colors.primary,
+                          title: '保存截图',
+                          subtitle: '保存当前屏幕到缓存目录',
+                          onTap: _actionBusy ? null : _saveScreenshot,
+                        ),
+                        _QuickActionCard(
+                          icon: recording
+                              ? Icons.stop_circle_outlined
+                              : Icons.videocam_outlined,
+                          color: recording
+                              ? colors.error
+                              : const Color(0xffe4a43b),
+                          title: recording ? '结束录屏' : '开始录屏',
+                          subtitle: recording ? '结束并保存到缓存目录' : '最长 3 分钟',
+                          onTap: _actionBusy ? null : _toggleRecording,
+                        ),
+                        _QuickActionCard(
+                          icon: Icons.restart_alt,
+                          color: const Color(0xffd99a36),
+                          title: '清除数据并重启',
+                          subtitle: '清除当前前台应用数据并重新打开',
+                          onTap: _actionBusy
+                              ? null
+                              : _clearCurrentAppAndRestart,
+                        ),
+                        _QuickActionCard(
+                          icon: Icons.layers_outlined,
+                          color: colors.secondary,
+                          title: '当前 Activity',
+                          subtitle: '查看当前前台应用和页面',
+                          onTap: _actionBusy ? null : _showCurrentActivity,
+                        ),
+                        _QuickActionCard(
+                          icon: Icons.delete_forever_outlined,
+                          color: colors.error,
+                          title: '卸载应用',
+                          subtitle: '卸载当前前台应用及其数据',
+                          onTap: _actionBusy ? null : _uninstallCurrentApp,
+                        ),
+                        _QuickActionCard(
+                          icon: Icons.file_download_outlined,
+                          color: colors.secondary,
+                          title: '导出 APK',
+                          subtitle:
+                              '导出当前应用，支持分包 APK\nPlay 应用需目标设备登录同一 Google 账号',
+                          onTap: _actionBusy ? null : _exportCurrentApk,
+                        ),
+                      ];
+                      return Wrap(
+                        spacing: spacing,
+                        runSpacing: spacing,
+                        children: [
+                          for (final action in actions)
+                            SizedBox(
+                              width: cardWidth,
+                              height: 84,
+                              child: action,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                   const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -1585,9 +1566,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                     const SizedBox(height: 5),
                     Text(
                       '浏览手机共享存储，上传、下载和多选操作。',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colors.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -1752,9 +1732,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                   Text(
                     '已选择 ${_selectedFilePaths.length} 项',
                     key: const Key('file-selected-count'),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: colors.onPrimaryContainer,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(color: colors.onPrimaryContainer),
                   ),
                   TextButton(
                     key: const Key('file-select-all'),
@@ -1910,18 +1889,18 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                                           entry.name,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.titleSmall,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleSmall,
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
                                           '${entry.isDirectory ? '文件夹' : formatFileSize(entry.size)} · ${formatFileTime(entry.modified)}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.bodySmall,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
                                         ),
                                       ],
                                     ),
@@ -1950,9 +1929,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             decoration: BoxDecoration(
               color: colors.primaryContainer.withValues(alpha: .34),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: colors.primary.withValues(alpha: .34),
-              ),
+              border: Border.all(color: colors.primary.withValues(alpha: .34)),
             ),
             child: Row(
               children: [
@@ -2160,9 +2137,8 @@ class _QuickActionCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -2172,10 +2148,8 @@ class _QuickActionCard extends StatelessWidget {
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.35,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
               ),
             ],
           ),
