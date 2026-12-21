@@ -1389,84 +1389,98 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
             ),
           const SizedBox(height: 8),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Column(
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final columns = constraints.maxWidth >= 640 ? 3 : 2;
-                      const spacing = 12.0;
-                      final cardWidth =
-                          (constraints.maxWidth - spacing * (columns - 1)) /
-                          columns;
-                      final actions = [
-                        _QuickActionCard(
-                          icon: Icons.photo_camera_outlined,
-                          color: colors.primary,
-                          title: '保存截图',
-                          subtitle: '保存当前屏幕到缓存目录',
-                          onTap: _actionBusy ? null : _saveScreenshot,
-                        ),
-                        _QuickActionCard(
-                          icon: recording
-                              ? Icons.stop_circle_outlined
-                              : Icons.videocam_outlined,
-                          color: recording
-                              ? colors.error
-                              : const Color(0xffe4a43b),
-                          title: recording ? '结束录屏' : '开始录屏',
-                          subtitle: recording ? '结束并保存到缓存目录' : '最长 3 分钟',
-                          onTap: _actionBusy ? null : _toggleRecording,
-                        ),
-                        _QuickActionCard(
-                          icon: Icons.restart_alt,
-                          color: const Color(0xffd99a36),
-                          title: '清除数据并重启',
-                          subtitle: '清除当前前台应用数据并重新打开',
-                          onTap: _actionBusy
-                              ? null
-                              : _clearCurrentAppAndRestart,
-                        ),
-                        _QuickActionCard(
-                          icon: Icons.layers_outlined,
-                          color: colors.secondary,
-                          title: '当前 Activity',
-                          subtitle: '查看当前前台应用和页面',
-                          onTap: _actionBusy ? null : _showCurrentActivity,
-                        ),
-                        _QuickActionCard(
-                          icon: Icons.delete_forever_outlined,
-                          color: colors.error,
-                          title: '卸载应用',
-                          subtitle: '卸载当前前台应用及其数据',
-                          onTap: _actionBusy ? null : _uninstallCurrentApp,
-                        ),
-                        _QuickActionCard(
-                          icon: Icons.file_download_outlined,
-                          color: colors.secondary,
-                          title: '导出 APK',
-                          subtitle:
-                              '导出当前应用，支持分包 APK\nPlay 应用需目标设备登录同一 Google 账号',
-                          onTap: _actionBusy ? null : _exportCurrentApk,
-                        ),
-                      ];
-                      return Wrap(
-                        spacing: spacing,
-                        runSpacing: spacing,
-                        children: [
-                          for (final action in actions)
-                            SizedBox(
-                              width: cardWidth,
-                              height: 84,
-                              child: action,
-                            ),
-                        ],
-                      );
-                    },
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 960
+                    ? 3
+                    : constraints.maxWidth >= 440
+                    ? 2
+                    : 1;
+                const spacing = 14.0;
+                const bottomPadding = 8.0;
+                final rows = (6 / columns).ceil();
+                final availableHeight =
+                    constraints.maxHeight - bottomPadding - spacing * (rows - 1);
+                final cardHeight = (availableHeight / rows)
+                    .clamp(116.0, 156.0)
+                    .toDouble();
+                final cardWidth =
+                    (constraints.maxWidth - spacing * (columns - 1)) /
+                    columns;
+                final actions = [
+                  _QuickActionCard(
+                    icon: Icons.photo_camera_outlined,
+                    color: colors.primary,
+                    title: '保存截图',
+                    subtitle: '保存当前屏幕到缓存目录',
+                    onTap: _actionBusy ? null : _saveScreenshot,
                   ),
-                ],
-              ),
+                  _QuickActionCard(
+                    icon: recording
+                        ? Icons.stop_circle_outlined
+                        : Icons.videocam_outlined,
+                    color: recording
+                        ? colors.error
+                        : const Color(0xffe4a43b),
+                    title: recording ? '结束录屏' : '开始录屏',
+                    subtitle: recording ? '结束并保存到缓存目录' : '最长 3 分钟',
+                    onTap: _actionBusy ? null : _toggleRecording,
+                  ),
+                  _QuickActionCard(
+                    icon: Icons.restart_alt,
+                    color: const Color(0xffd99a36),
+                    title: '清除数据并重启',
+                    subtitle: '清除当前前台应用数据并重新打开',
+                    onTap: _actionBusy ? null : _clearCurrentAppAndRestart,
+                  ),
+                  _QuickActionCard(
+                    icon: Icons.layers_outlined,
+                    color: colors.secondary,
+                    title: '当前 Activity',
+                    subtitle: '查看当前前台应用和页面',
+                    onTap: _actionBusy ? null : _showCurrentActivity,
+                  ),
+                  _QuickActionCard(
+                    icon: Icons.delete_forever_outlined,
+                    color: colors.error,
+                    title: '卸载应用',
+                    subtitle: '卸载当前前台应用及其数据',
+                    onTap: _actionBusy ? null : _uninstallCurrentApp,
+                  ),
+                  _QuickActionCard(
+                    icon: Icons.file_download_outlined,
+                    color: colors.secondary,
+                    title: '导出 APK',
+                    subtitle:
+                        '导出当前应用，支持分包 APK\nPlay 应用需目标设备登录同一 Google 账号',
+                    onTap: _actionBusy ? null : _exportCurrentApk,
+                  ),
+                ];
+                final grid = Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    for (final action in actions)
+                      SizedBox(
+                        width: cardWidth,
+                        height: cardHeight,
+                        child: action,
+                      ),
+                  ],
+                );
+                final gridHeight =
+                    rows * cardHeight + spacing * (rows - 1);
+                if (gridHeight <= constraints.maxHeight - bottomPadding) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: bottomPadding),
+                    child: Center(child: grid),
+                  );
+                }
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: bottomPadding),
+                  child: grid,
+                );
+              },
             ),
           ),
         ],
@@ -2136,12 +2150,13 @@ class _QuickActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final enabled = onTap != null;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: const EdgeInsets.fromLTRB(15, 12, 12, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -2149,33 +2164,58 @@ class _QuickActionCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 28,
-                    height: 28,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: .13),
-                      borderRadius: BorderRadius.circular(8),
+                      color: color.withValues(alpha: enabled ? .14 : .07),
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: color.withValues(alpha: enabled ? .18 : .08),
+                      ),
                     ),
-                    child: Icon(icon, color: color, size: 16),
+                    child: Icon(
+                      icon,
+                      color: enabled ? color : colors.onSurfaceVariant,
+                      size: 19,
+                    ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall
+                      style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHighest.withValues(
+                        alpha: enabled ? .56 : .25,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 14,
+                      color: colors.onSurfaceVariant.withValues(
+                        alpha: enabled ? .78 : .35,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 subtitle,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
+                    ?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
               ),
             ],
           ),
