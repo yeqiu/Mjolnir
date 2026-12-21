@@ -4,11 +4,11 @@
   <p><strong>一个为 macOS 打造的现代 Android 设备管理工具</strong></p>
   <p>连接、管理、传文件、投屏与安装应用，一个窗口完成。</p>
   <p>
-    <a href="build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg"><strong>下载 macOS 安装包</strong></a>
+    <a href="https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg"><strong>下载 macOS 安装包</strong></a>
     &nbsp;·&nbsp;
-    <a href="build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk">下载 Android App</a>
+    <a href="https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk">下载 Android App</a>
     &nbsp;·&nbsp;
-    <a href="build/releases/v1.0.0+1/SHA256SUMS.txt">SHA-256 校验</a>
+    <a href="https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/SHA256SUMS.txt">SHA-256 校验</a>
   </p>
 </div>
 
@@ -120,20 +120,20 @@ Android 伴侣应用会自动识别已连接的电脑，显示当前 USB / Wi-Fi
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
-| macOS 15+ | [Mjolnir-1.0.0-macos-universal.dmg](build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg) | Universal 安装包，同时支持 Apple 芯片与 Intel Mac |
-| Android 11+ | [Mjolnir-1.0.0-android.apk](build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk) | 可选的 Android 伴侣应用 |
-| 校验文件 | [SHA256SUMS.txt](build/releases/v1.0.0+1/SHA256SUMS.txt) | 两个安装包的 SHA-256 校验值 |
+| macOS 15+ | [Mjolnir-1.0.0-macos-universal.dmg](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg) | Universal 安装包，同时支持 Apple 芯片与 Intel Mac |
+| Android 11+ | [Mjolnir-1.0.0-android.apk](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk) | 可选的 Android 伴侣应用 |
+| 校验文件 | [SHA256SUMS.txt](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/SHA256SUMS.txt) | 两个安装包的 SHA-256 校验值 |
 
 ### macOS 安装步骤
 
-1. 点击上方 **下载 macOS 安装包**，或直接下载 [`Mjolnir-1.0.0-macos-universal.dmg`](build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg)。
+1. 点击上方 **下载 macOS 安装包**，或直接下载 [`Mjolnir-1.0.0-macos-universal.dmg`](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg)。
 2. 打开 DMG，将 `Mjolnir.app` 拖入“应用程序”目录。
 3. 首次启动时，如系统提示无法验证开发者，请先确认文件来源可信，再参考 Apple 的 [打开来自未识别开发者的 App](https://support.apple.com/zh-cn/102445) 说明。
 4. 当前 macOS 构建使用临时签名（ad-hoc），尚未使用 Apple Developer ID 签名，也未经过 Apple 公证。请不要关闭 Gatekeeper。
 
 ### 校验安装包
 
-下载后可在终端计算并核对 SHA-256，结果应与 [SHA256SUMS.txt](build/releases/v1.0.0+1/SHA256SUMS.txt) 中的值一致：
+下载后可在终端计算并核对 SHA-256，结果应与 [SHA256SUMS.txt](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/SHA256SUMS.txt) 中的值一致：
 
 ```bash
 shasum -a 256 Mjolnir-1.0.0-macos-universal.dmg
@@ -141,7 +141,7 @@ shasum -a 256 Mjolnir-1.0.0-macos-universal.dmg
 
 ### 安装 Android 伴侣应用
 
-可以直接下载并安装 [`Mjolnir-1.0.0-android.apk`](build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk)，也可以将 APK 放到：
+可以直接下载并安装 [`Mjolnir-1.0.0-android.apk`](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk)，也可以将 APK 放到：
 
 ```text
 ~/Downloads/mjolnir/mobile/mjolnir.apk
