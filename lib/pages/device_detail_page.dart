@@ -1324,6 +1324,12 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                       '快捷功能',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '将 APK 拖到此页面安装到手机',
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colors.onSurfaceVariant),
+                    ),
                   ],
                 ),
               ),
@@ -1417,28 +1423,6 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                         ],
                       );
                     },
-                  ),
-                  const SizedBox(height: 14),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '将 APK 拖到此页面安装到手机',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '只支持 .apk 文件，松开鼠标后开始安装',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ],
               ),
