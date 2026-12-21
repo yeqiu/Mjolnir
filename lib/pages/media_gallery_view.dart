@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +21,7 @@ class MediaGalleryView extends StatefulWidget {
     required this.workspace,
     this.copyImageToClipboard,
     this.copyFileToClipboard,
-    this.playVideo,
+    this.previewFile,
   });
 
   final bool active;
@@ -30,7 +29,7 @@ class MediaGalleryView extends StatefulWidget {
   final MjolnirWorkspace workspace;
   final Future<bool> Function(Uint8List bytes)? copyImageToClipboard;
   final Future<bool> Function(String path)? copyFileToClipboard;
-  final Future<bool> Function(String path)? playVideo;
+  final Future<bool> Function(String path)? previewFile;
 
   @override
   State<MediaGalleryView> createState() => _MediaGalleryViewState();
@@ -169,8 +168,8 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
   Future<bool> _copyFileToClipboard(String path) =>
       widget.copyFileToClipboard?.call(path) ?? setMacosClipboardFile(path);
 
-  Future<bool> _playVideo(String path) =>
-      widget.playVideo?.call(path) ?? playMacosVideoFile(path);
+  Future<bool> _previewFile(String path) =>
+      widget.previewFile?.call(path) ?? quickLookMacosFile(path);
 
   Future<void> _copyToClipboard(AdbMediaItem item) async {
     if (_operating || _loading || !_containsItem(item)) return;
@@ -186,7 +185,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
         } catch (_) {
           // If an image is too large or the direct clipboard path is not
           // available, fall back to a regular local file pasteboard item.
-          final file = await widget.service.saveToComputer(
+          final file = await widget.service.saveToCache(
             item,
             widget.workspace.fromAndroid,
           );
@@ -200,7 +199,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
           _showNotice('图片已复制到剪贴板，未保存到电脑');
           return;
         }
-        final file = await widget.service.saveToComputer(
+        final file = await widget.service.saveToCache(
           item,
           widget.workspace.fromAndroid,
         );
@@ -209,7 +208,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
         }
         _showNotice('图片已复制到剪贴板，同时保存到 ${file.path}');
       } else {
-        final file = await widget.service.saveToComputer(
+        final file = await widget.service.saveToCache(
           item,
           widget.workspace.fromAndroid,
         );
@@ -234,30 +233,19 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
     if (_operating || _loading || !_containsItem(item)) return;
     setState(() {
       _openingMedia = true;
-      _operationStatus = item.isImage ? '正在加载图片…' : '正在准备视频…';
+      _operationStatus = '正在准备预览…';
     });
     try {
-      if (item.isImage) {
-        final future = widget.service.loadMediaBytes(item);
-        if (!mounted) return;
-        await showDialog<void>(
-          context: context,
-          builder: (_) => _ImagePreviewDialog(item: item, bytesFuture: future),
-        );
-      } else {
-        final file = await widget.service.saveToComputer(
-          item,
-          widget.workspace.cache,
-        );
-        if (!await _playVideo(file.path)) {
-          if (Platform.isMacOS) {
-            throw StateError('无法打开视频播放器');
-          }
-          throw StateError('视频播放仅支持 macOS');
-        }
+      final file = await widget.service.saveToCache(
+        item,
+        widget.workspace.mediaCache,
+      );
+      unawaited(widget.workspace.prepareMediaCache().catchError((_) {}));
+      if (!await _previewFile(file.path)) {
+        throw StateError('无法打开系统快速预览');
       }
     } catch (error) {
-      if (mounted) _showNotice('打开媒体失败：$error');
+      if (mounted) _showNotice('打开媒体预览失败：$error');
     } finally {
       if (mounted) {
         setState(() {
@@ -653,66 +641,6 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
               : null,
         );
       },
-    );
-  }
-}
-
-class _ImagePreviewDialog extends StatelessWidget {
-  const _ImagePreviewDialog({required this.item, required this.bytesFuture});
-
-  final AdbMediaItem item;
-  final Future<Uint8List> bytesFuture;
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.all(28),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100, maxHeight: 760),
-        child: FutureBuilder<Uint8List>(
-          future: bytesFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const SizedBox(
-                width: 520,
-                height: 420,
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            if (snapshot.hasError || snapshot.data == null) {
-              return SizedBox(
-                width: 520,
-                height: 260,
-                child: Center(
-                  child: Text('图片加载失败：${snapshot.error ?? '未知错误'}'),
-                ),
-              );
-            }
-            return Stack(
-              children: [
-                InteractiveViewer(
-                  minScale: .25,
-                  maxScale: 8,
-                  child: Image.memory(
-                    snapshot.data!,
-                    fit: BoxFit.contain,
-                    semanticLabel: item.displayName,
-                  ),
-                ),
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: IconButton(
-                    tooltip: '关闭',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
     );
   }
 }

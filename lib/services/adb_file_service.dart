@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'mjolnir_workspace.dart';
+import 'process_runner.dart';
 
 class AndroidFileEntry {
   const AndroidFileEntry({
@@ -32,11 +33,11 @@ class AdbFileService {
     bool check = true,
     Duration timeout = const Duration(minutes: 5),
   }) async {
-    final result = await Process.run(adbPath, [
+    final result = await runProcess(adbPath, [
       '-s',
       serial,
       ...arguments,
-    ]).timeout(timeout);
+    ], timeout: timeout);
     if (check && result.exitCode != 0) {
       final message = '${result.stderr}'.trim();
       throw StateError(message.isEmpty ? 'ADB 命令执行失败' : message);

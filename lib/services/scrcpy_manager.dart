@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'macos_bridge.dart';
+import 'process_runner.dart';
 
 class ScrcpyInstallException implements Exception {
   ScrcpyInstallException(this.stage, this.cause);
@@ -29,9 +30,9 @@ class ScrcpyManager {
   final Uri releaseUri;
 
   Future<void> openProjectPage() async {
-    final result = await Process.run('/usr/bin/open', [
+    final result = await runProcess('/usr/bin/open', [
       'https://github.com/Genymobile/scrcpy',
-    ]);
+    ], timeout: const Duration(seconds: 10));
     if (result.exitCode != 0) throw StateError('${result.stderr}'.trim());
   }
 
@@ -118,9 +119,9 @@ class ScrcpyManager {
             .join(),
       ) as Map<String, dynamic>;
       final version = '${release['tag_name'] ?? ''}';
-      final arch = (await Process.run('/usr/bin/uname', [
+      final arch = (await runProcess('/usr/bin/uname', [
         '-m',
-      ])).stdout.toString().trim();
+      ], timeout: const Duration(seconds: 10))).stdout.toString().trim();
       final label = arch == 'arm64'
           ? 'aarch64'
           : arch == 'x86_64'
@@ -264,7 +265,10 @@ class ScrcpyManager {
       progress = '安装 scrcpy';
       downloadTotal = null;
       onChange();
-      final listing = await Process.run('/usr/bin/tar', ['-tzf', archive.path]);
+      final listing = await runProcess('/usr/bin/tar', [
+        '-tzf',
+        archive.path,
+      ], timeout: const Duration(minutes: 2));
       if (listing.exitCode != 0) throw StateError('无法读取发行包：${listing.stderr}');
       final entries = (listing.stdout as String)
           .split('\n')
@@ -280,12 +284,12 @@ class ScrcpyManager {
       temp = await support.createTemp('.scrcpy-install-');
       final extraction = Directory('${temp.path}/extracted');
       await extraction.create();
-      final unpack = await Process.run('/usr/bin/tar', [
+      final unpack = await runProcess('/usr/bin/tar', [
         '-xzf',
         archive.path,
         '-C',
         extraction.path,
-      ]);
+      ], timeout: const Duration(minutes: 2));
       if (unpack.exitCode != 0) throw StateError('解压失败：${unpack.stderr}');
       final executables = await extraction
           .list(recursive: true, followLinks: false)
@@ -341,24 +345,72 @@ class ScrcpyManager {
     );
     _process = process;
     runningSerial = serial;
-    process.stdout.drain<void>();
-    process.stderr.drain<void>();
+    final exitCompleter = Completer<void>();
+    final stderrTail = StringBuffer();
+    unawaited(process.stdout.drain<void>());
+    unawaited(_drainTail(process.stderr, stderrTail));
     process.exitCode.then((_) {
+      if (!exitCompleter.isCompleted) exitCompleter.complete();
       if (_process == process) {
         _process = null;
         runningSerial = null;
         onExit?.call();
       }
     });
-    final exitedDuringStartup = await Future.any<bool>([
-      process.exitCode.then((_) => true),
-      Future<bool>.delayed(const Duration(milliseconds: 500), () => false),
+
+    final activation = await Future.any<ScrcpyWindowActivation?>([
+      activateScrcpyWindow(process.pid),
+      exitCompleter.future.then((_) => null),
     ]);
-    if (exitedDuringStartup || _process != process) {
-      throw StateError('scrcpy 启动失败，请检查设备授权及系统权限');
+    if (activation == null ||
+        exitCompleter.isCompleted ||
+        _process != process) {
+      throw StateError(_startupFailure(stderrTail));
     }
-    await activateScrcpyWindow(process.pid);
-    if (_process != process) throw StateError('scrcpy 在启动时退出');
+    if (activation == ScrcpyWindowActivation.unavailable) {
+      // Unit-test/non-native runners cannot observe a scrcpy window. Keep a
+      // bounded liveness check so a fake binary that exits is still detected.
+      final exited = await Future.any<bool>([
+        exitCompleter.future.then((_) => true),
+        Future<bool>.delayed(const Duration(seconds: 5), () => false),
+      ]);
+      if (exited || _process != process) {
+        throw StateError(_startupFailure(stderrTail));
+      }
+      return;
+    }
+    if (activation == ScrcpyWindowActivation.exited ||
+        activation == ScrcpyWindowActivation.timeout ||
+        exitCompleter.isCompleted ||
+        _process != process) {
+      _abortStartup(process);
+      throw StateError(_startupFailure(stderrTail));
+    }
+  }
+
+  Future<void> _drainTail(Stream<List<int>> stream, StringBuffer tail) async {
+    await for (final chunk in stream.transform(
+      const Utf8Decoder(allowMalformed: true),
+    )) {
+      if (tail.length >= 4096) continue;
+      final remaining = 4096 - tail.length;
+      tail.write(
+        chunk.length > remaining ? chunk.substring(0, remaining) : chunk,
+      );
+    }
+  }
+
+  String _startupFailure(StringBuffer stderrTail) {
+    final detail = stderrTail.toString().trim();
+    return detail.isEmpty ? 'scrcpy 启动失败，请检查设备授权及系统权限' : 'scrcpy 启动失败：$detail';
+  }
+
+  void _abortStartup(Process process) {
+    if (_process == process) {
+      _process = null;
+      runningSerial = null;
+    }
+    process.kill();
   }
 
   Future<void> stop() async {

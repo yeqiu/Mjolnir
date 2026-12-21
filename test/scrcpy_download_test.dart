@@ -132,6 +132,15 @@ void main() {
           manager.start('missing-device', '/usr/bin/false'),
           throwsA(isA<StateError>()),
         );
+        // Regression: a process that exits just after the old fixed 500ms
+        // startup check must still be reported as a startup failure.
+        final installed = (await manager.executable)!;
+        await installed.writeAsString('#!/bin/sh\nsleep 0.8\nexit 0\n');
+        await Process.run('/bin/chmod', ['700', installed.path]);
+        await expectLater(
+          manager.start('slow-exit-device', '/usr/bin/false'),
+          throwsA(isA<StateError>()),
+        );
       } finally {
         await server.close(force: true);
         await temp.delete(recursive: true);

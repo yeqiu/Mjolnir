@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:archive/archive_io.dart';
 
 import 'mjolnir_workspace.dart';
+import 'process_runner.dart';
 
 class AndroidSystemInfo {
   const AndroidSystemInfo({
@@ -75,11 +76,13 @@ class ScreenRecordingSession {
   ScreenRecordingSession({
     required this.process,
     required this.remotePath,
+    required this.pidPath,
     required this.startedAt,
   });
 
   final Process process;
   final String remotePath;
+  final String pidPath;
   final DateTime startedAt;
 }
 
@@ -116,11 +119,11 @@ class AdbQuickActions {
     bool check = true,
     Duration timeout = const Duration(seconds: 30),
   }) async {
-    final result = await Process.run(adbPath, [
+    final result = await runProcess(adbPath, [
       '-s',
       serial,
       ...arguments,
-    ]).timeout(timeout);
+    ], timeout: timeout);
     if (check && result.exitCode != 0) {
       final message = '${result.stderr}'.trim();
       throw StateError(message.isEmpty ? 'ADB 命令执行失败' : message);
@@ -157,19 +160,40 @@ class AdbQuickActions {
     ]);
     final errorsFuture = process.stderr.transform(utf8.decoder).join();
     final sink = file.openWrite();
-    await sink.addStream(process.stdout);
-    await sink.close();
-    final exitCode = await process.exitCode.timeout(
-      const Duration(seconds: 30),
-    );
-    final errors = await errorsFuture;
-    if (exitCode != 0 || !await file.exists() || await file.length() < 8) {
-      if (await file.exists()) await file.delete();
-      throw StateError(
-        '截图失败${errors.trim().isEmpty ? '' : '：${errors.trim()}'}',
-      );
+    var timedOut = false;
+    final watchdog = Timer(const Duration(seconds: 30), () {
+      timedOut = true;
+      process.kill();
+    });
+    var closed = false;
+    try {
+      await sink.addStream(process.stdout);
+      await sink.close();
+      closed = true;
+      final exitCode = await process.exitCode;
+      final errors = await errorsFuture;
+      if (timedOut) throw StateError('截图超时');
+      if (exitCode != 0 || !await file.exists() || await file.length() < 8) {
+        if (await file.exists()) await file.delete();
+        throw StateError(
+          '截图失败${errors.trim().isEmpty ? '' : '：${errors.trim()}'}',
+        );
+      }
+      return file;
+    } finally {
+      watchdog.cancel();
+      if (!closed) {
+        try {
+          await sink.close();
+        } catch (_) {}
+      }
+      if (!timedOut) process.kill();
+      if (timedOut && await file.exists()) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
     }
-    return file;
   }
 
   Future<AndroidSystemInfo> getSystemInfo() async {
@@ -306,14 +330,17 @@ class AdbQuickActions {
     final stamp = timestampForFile(DateTime.now());
     final remotePath =
         '/data/local/tmp/mjolnir_record_${_safeSerial}_$stamp.mp4';
+    final pidPath = '/data/local/tmp/mjolnir_record_${_safeSerial}_$stamp.pid';
+    // Record the remote screenrecord PID in a per-session file so stopping one
+    // recording never terminates unrelated screenrecord processes on the phone.
+    final command =
+        'echo \$\$ > ${_quote(pidPath)}; '
+        'exec screenrecord --time-limit 180 ${_quote(remotePath)}';
     final process = await Process.start(adbPath, [
       '-s',
       serial,
       'shell',
-      'screenrecord',
-      '--time-limit',
-      '180',
-      remotePath,
+      command,
     ]);
     unawaited(process.stdout.drain<void>());
     unawaited(process.stderr.drain<void>());
@@ -332,23 +359,55 @@ class AdbQuickActions {
     return ScreenRecordingSession(
       process: process,
       remotePath: remotePath,
+      pidPath: pidPath,
       startedAt: DateTime.now(),
     );
   }
 
+  Future<void> _signalRecording(
+    int? pid,
+    String remotePath, {
+    bool force = false,
+  }) async {
+    final signal = force ? '-9' : '-INT';
+    if (pid != null && pid > 1) {
+      await _shell('kill $signal $pid 2>/dev/null', check: false);
+      return;
+    }
+    // Fallback for a device where the PID file was not written yet: restrict
+    // the match to this session's unique remote filename.
+    await _shell(
+      'pkill $signal -f ${_quote(remotePath)} 2>/dev/null',
+      check: false,
+    );
+  }
+
   Future<File> stopScreenRecording(ScreenRecordingSession session) async {
-    await _shell('pkill -INT screenrecord', check: false);
+    final pidText = await _shell(
+      'cat ${_quote(session.pidPath)} 2>/dev/null',
+      check: false,
+    );
+    final pid = int.tryParse(pidText.trim());
+    try {
+      await _signalRecording(pid, session.remotePath);
+    } catch (_) {
+      // Continue with local process cancellation and remote cleanup below.
+    }
     try {
       await session.process.exitCode.timeout(const Duration(seconds: 5));
     } catch (_) {
+      try {
+        await _signalRecording(pid, session.remotePath, force: true);
+      } catch (_) {}
       session.process.kill(ProcessSignal.sigkill);
-      await _shell('pkill -9 screenrecord', check: false);
     }
-    return finalizeRecording(session.remotePath);
+    return finalizeRecording(session.remotePath, pidPath: session.pidPath);
   }
 
-  Future<File> finalizeRecording(String remotePath) async {
-    if (!remotePath.startsWith('/data/local/tmp/mjolnir_record_')) {
+  Future<File> finalizeRecording(String remotePath, {String? pidPath}) async {
+    if (!remotePath.startsWith('/data/local/tmp/mjolnir_record_') ||
+        (pidPath != null &&
+            !pidPath.startsWith('/data/local/tmp/mjolnir_record_'))) {
       throw const FormatException('录屏文件路径无效');
     }
     await workspace.recordings.create(recursive: true);
@@ -357,25 +416,36 @@ class AdbQuickActions {
       workspace.recordings,
       'recording_${_safeSerial}_$stamp.mp4',
     );
-    final result = await _run(
-      ['pull', remotePath, target.path],
-      check: false,
-      timeout: const Duration(minutes: 10),
-    );
-    final output = '${result.stdout}'.trim();
-    final error = '${result.stderr}'.trim();
-    if (result.exitCode != 0 || !await target.exists()) {
-      if (await target.exists()) await target.delete();
-      throw StateError(
-        '保存录屏失败：${error.isNotEmpty
-            ? error
-            : output.isNotEmpty
-            ? output
-            : 'ADB pull 返回 ${result.exitCode}'}',
+    try {
+      final result = await _run(
+        ['pull', remotePath, target.path],
+        check: false,
+        timeout: const Duration(minutes: 10),
       );
+      final output = '${result.stdout}'.trim();
+      final error = '${result.stderr}'.trim();
+      if (result.exitCode != 0 || !await target.exists()) {
+        if (await target.exists()) await target.delete();
+        throw StateError(
+          '保存录屏失败：${error.isNotEmpty
+              ? error
+              : output.isNotEmpty
+              ? output
+              : 'ADB pull 返回 ${result.exitCode}'}',
+        );
+      }
+      return target;
+    } finally {
+      try {
+        await _shell(
+          'rm -f ${_quote(remotePath)}${pidPath == null ? '' : ' ${_quote(pidPath)}'}',
+          check: false,
+          timeout: const Duration(seconds: 5),
+        );
+      } catch (_) {
+        // Best-effort cleanup must not mask the recording result or error.
+      }
     }
-    await _shell('rm -f ${_quote(remotePath)}', check: false);
-    return target;
   }
 
   Future<ForegroundAppRestartResult> clearDataAndRestart(

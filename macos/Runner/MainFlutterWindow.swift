@@ -1,14 +1,18 @@
 import Cocoa
-import AVKit
+import QuickLookUI
 import FlutterMacOS
 
-class MainFlutterWindow: NSWindow {
-  private var videoWindow: NSWindow?
+class MainFlutterWindow: NSWindow, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
+  private var quickLookURL: URL?
   private let adbBonjour = AdbBonjourDiscovery()
 
   private func activateScrcpy(pid: pid_t, until deadline: TimeInterval, result: @escaping FlutterResult) {
-    guard ProcessInfo.processInfo.systemUptime < deadline, kill(pid, 0) == 0 else {
-      result(false)
+    guard kill(pid, 0) == 0 else {
+      result("exited")
+      return
+    }
+    guard ProcessInfo.processInfo.systemUptime < deadline else {
+      result("timeout")
       return
     }
     // Wait for SDL's normal window, not just for the command-line process to exist.
@@ -21,49 +25,59 @@ class MainFlutterWindow: NSWindow {
     if hasWindow, let app = NSRunningApplication(processIdentifier: pid) {
       // Don't take focus back if the user chose another app while scrcpy was starting.
       guard NSApp.isActive || app.isActive else {
-        result(false)
+        result("inactive")
         return
       }
       if app.isActive {
-        result(true)
+        result("activated")
       } else if #available(macOS 14.0, *) {
         NSApp.yieldActivation(to: app)
-        result(app.activate(from: .current, options: []))
+        result(app.activate(from: .current, options: []) ? "activated" : "inactive")
       } else {
-        result(app.activate(options: [.activateIgnoringOtherApps]))
+        result(app.activate(options: [.activateIgnoringOtherApps]) ? "activated" : "inactive")
       }
       return
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
-      guard let self = self else { result(false); return }
+      guard let self = self else { result("exited"); return }
       self.activateScrcpy(pid: pid, until: deadline, result: result)
     }
   }
 
-  private func playVideoFile(_ path: String) -> Bool {
+  func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
+    return quickLookURL == nil ? 0 : 1
+  }
+
+  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! {
+    return quickLookURL as NSURL?
+  }
+
+  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
+    return true
+  }
+
+  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+    panel.dataSource = self
+    panel.delegate = self
+  }
+
+  override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+    panel.dataSource = nil
+    panel.delegate = nil
+  }
+
+  private func showQuickLookFile(_ path: String) -> Bool {
     let url = URL(fileURLWithPath: path)
     guard FileManager.default.fileExists(atPath: url.path) else { return false }
-    videoWindow?.close()
-    let player = AVPlayer(url: url)
-    let playerView = AVPlayerView()
-    playerView.player = player
-    playerView.controlsStyle = .floating
-    playerView.showsFullScreenToggleButton = true
-    playerView.autoresizingMask = [.width, .height]
-
-    let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
-      styleMask: [.titled, .closable, .resizable, .miniaturizable],
-      backing: .buffered,
-      defer: false
-    )
-    window.title = url.lastPathComponent
-    window.isReleasedWhenClosed = false
-    window.contentView = playerView
-    window.center()
-    window.makeKeyAndOrderFront(nil)
-    videoWindow = window
-    player.play()
+    quickLookURL = url
+    guard let panel = QLPreviewPanel.shared() else { return false }
+    makeKeyAndOrderFront(nil)
+    panel.updateController()
+    panel.dataSource = self
+    panel.delegate = self
+    panel.currentPreviewItemIndex = 0
+    panel.reloadData()
+    panel.makeKeyAndOrderFront(nil)
     return true
   }
 
@@ -92,12 +106,17 @@ class MainFlutterWindow: NSWindow {
         self.activateScrcpy(pid: pid, until: ProcessInfo.processInfo.systemUptime + 8, result: result)
       case "setClipboardImage":
         guard let bytes = call.arguments as? FlutterStandardTypedData else { result(false); return }
+        let data = bytes.data
+        guard let image = NSImage(data: data), let tiff = image.tiffRepresentation else {
+          result(false)
+          return
+        }
+        let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        let data = bytes.data
-        let written = pasteboard.setData(data, forType: .png)
-        if let image = NSImage(data: data), let tiff = image.tiffRepresentation {
-          _ = pasteboard.setData(tiff, forType: .tiff)
+        var written = pasteboard.setData(tiff, forType: .tiff)
+        if let png {
+          written = pasteboard.setData(png, forType: .png) || written
         }
         result(written)
       case "setClipboardFile":
@@ -105,9 +124,9 @@ class MainFlutterWindow: NSWindow {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         result(pasteboard.writeObjects([URL(fileURLWithPath: path) as NSURL]))
-      case "playVideoFile":
+      case "quickLookFile":
         guard let path = call.arguments as? String else { result(false); return }
-        result(self.playVideoFile(path))
+        result(self.showQuickLookFile(path))
       default:
         result(FlutterMethodNotImplemented)
       }

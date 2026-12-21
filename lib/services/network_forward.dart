@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'process_runner.dart';
+
 /// Proxies an unmodified TCP stream over a specific macOS network interface.
 /// Only the local ADB server needs to reach the loopback listener.
 class NetworkForward {
@@ -89,12 +91,12 @@ class NetworkForward {
 
 Future<String?> localInterfaceFor(String host) async {
   if (!Platform.isMacOS) return null;
-  final result = await Process.run('/sbin/route', [
+  final result = await runProcess('/sbin/route', [
     '-n',
     'get',
     host.contains(':') ? '-inet6' : '-inet',
     host,
-  ]);
+  ], timeout: const Duration(seconds: 5));
   if (result.exitCode != 0) return null;
   return RegExp(r'interface:\s*(\S+)').firstMatch('${result.stdout}')?.group(1);
 }

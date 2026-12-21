@@ -159,7 +159,7 @@ void main() {
           if (staleBase) ...List.filled(6, _alias),
         ]);
         final queries = adb.statsRequests.length;
-        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(seconds: 5));
         await tester.pump();
         expect(adb.statsRequests.length, queries);
         await tester.pumpWidget(const SizedBox());
@@ -236,7 +236,7 @@ void main() {
         iconBytes,
       );
       adb.transports = [];
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text('当前连接的设备 (0)'), findsOneWidget);
       expect(find.text('历史设备 (1)'), findsOneWidget);
@@ -495,7 +495,7 @@ void main() {
       expect(tester.widget<Text>(note).data, '工作手机');
       // The wireless button disappears during the same detail-page session.
       adb.transports = [_RemarkAdb.usb, _RemarkAdb.wifi];
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text('切换无线'), findsNothing);
       expect(find.text('无线已连接'), findsNothing);

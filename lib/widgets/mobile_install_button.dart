@@ -27,18 +27,53 @@ class MobileInstallButton extends StatefulWidget {
   State<MobileInstallButton> createState() => _MobileInstallButtonState();
 }
 
-class _MobileInstallButtonState extends State<MobileInstallButton> {
+class _MobileInstallButtonState extends State<MobileInstallButton>
+    with WidgetsBindingObserver {
   bool? _installed;
   bool _checking = false;
   bool _installing = false;
+  bool _foreground = true;
   int _generation = 0;
+  int _failureCount = 0;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_refresh());
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+  }
+
+  void _scheduleNextProbe() {
+    _timer?.cancel();
+    if (!mounted || !_foreground || _installing) return;
+    final seconds = _failureCount <= 1
+        ? 15
+        : _failureCount == 2
+        ? 30
+        : 60;
+    _timer = Timer(Duration(seconds: seconds), () {
+      if (mounted && _foreground && widget.online && !_installing) {
+        unawaited(_refresh());
+      } else if (mounted && _foreground) {
+        _scheduleNextProbe();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _foreground = true;
+      unawaited(_refresh());
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _foreground = false;
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   @override
@@ -48,12 +83,14 @@ class _MobileInstallButtonState extends State<MobileInstallButton> {
         oldWidget.serial != widget.serial) {
       _generation++;
       _installed = null;
+      _failureCount = 0;
       unawaited(_refresh());
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -80,7 +117,7 @@ class _MobileInstallButtonState extends State<MobileInstallButton> {
   }
 
   Future<void> _refresh() async {
-    if (!widget.online || _checking || _installing) return;
+    if (!_foreground || !widget.online || _checking || _installing) return;
     _checking = true;
     final generation = _generation;
     final installed = await _probe();
@@ -90,8 +127,10 @@ class _MobileInstallButtonState extends State<MobileInstallButton> {
       unawaited(_refresh());
       return;
     }
+    _failureCount = installed == null ? _failureCount + 1 : 0;
     // Also rebuild to pick up an APK added or removed while this page is open.
     setState(() => _installed = installed);
+    _scheduleNextProbe();
   }
 
   Future<void> _install() async {
@@ -99,6 +138,7 @@ class _MobileInstallButtonState extends State<MobileInstallButton> {
       return;
     }
     setState(() => _installing = true);
+    _timer?.cancel();
     // Ignore any status poll that began before this install.
     final generation = ++_generation;
     String message;
@@ -117,7 +157,10 @@ class _MobileInstallButtonState extends State<MobileInstallButton> {
     } catch (error) {
       message = '安装失败：$error';
     } finally {
-      if (mounted) setState(() => _installing = false);
+      if (mounted) {
+        setState(() => _installing = false);
+        _scheduleNextProbe();
+      }
     }
     if (mounted) {
       ScaffoldMessenger.of(context)

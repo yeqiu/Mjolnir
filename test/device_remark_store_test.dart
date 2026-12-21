@@ -63,4 +63,21 @@ void main() {
       expect(store.remarkFor(other), isNull);
     },
   );
+
+  test('migrates a fallback identity to the hardware identity', () async {
+    final fallback = _phone('adb-test-phone._adb-tls-connect._tcp');
+    final hardware = _phone('usb-serial', hardware: 'hardware-1');
+    final store = DeviceRemarkStore();
+    await store.load();
+    await store.save(fallback, '迁移备注');
+    await store.migrateIdentity(
+      fallback.remarkIdentity,
+      hardware.remarkIdentity,
+    );
+    expect(store.remarkFor(hardware), '迁移备注');
+    expect(store.remarkFor(fallback), isNull);
+    final reopened = DeviceRemarkStore();
+    await reopened.load();
+    expect(reopened.remarkFor(hardware), '迁移备注');
+  });
 }

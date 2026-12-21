@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mjolnir/models/device.dart';
 import 'package:mjolnir/pages/device_detail_page.dart';
+import 'package:mjolnir/services/app_route_tracker.dart';
 import 'package:mjolnir/services/device_icon_store.dart';
 import 'package:mjolnir/services/mjolnir_workspace.dart';
 import 'package:mjolnir/widgets/android_version_avatar.dart';
@@ -225,4 +227,69 @@ void main() {
       });
     },
   );
+
+  test('migrates a custom icon from fallback to hardware identity', () async {
+    final directory = Directory.systemTemp.createTempSync(
+      'mjolnir-icon-migrate-',
+    );
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final bytes = File('assets/android_versions/15.png').readAsBytesSync();
+    final store = DeviceIconStore(directory: directory);
+    await store.load();
+    await store.save('bonjour:adb-test-phone', bytes);
+    await store.migrateIdentity('bonjour:adb-test-phone', 'hardware:serial-1');
+    expect(store.iconForIdentity('bonjour:adb-test-phone'), isNull);
+    expect(store.iconForIdentity('hardware:serial-1'), bytes);
+    final reopened = DeviceIconStore(directory: directory);
+    await reopened.load();
+    expect(reopened.iconForIdentity('hardware:serial-1'), bytes);
+  });
+
+  testWidgets('disables drop targets while a modal route is open', (
+    tester,
+  ) async {
+    final temp = Directory.systemTemp.createTempSync(
+      'mjolnir-modal-drop-widget-',
+    );
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final workspace = (await tester.runAsync(
+      () => MjolnirWorkspace.create(temp),
+    ))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [appRouteTracker],
+        home: DeviceDetailPage(
+          device: Device('modal-test', 'device', '', 'Modal Phone'),
+          adbPath: 'unused',
+          workspace: workspace,
+          onSaveIcon: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    DropTarget quickDrop() => tester.widget<DropTarget>(
+      find.byKey(const Key('quick-actions-drop-target')),
+    );
+    DropTarget iconDrop() => tester.widget<DropTarget>(
+      find.byKey(const Key('device-icon-drop-target')),
+    );
+    expect(quickDrop().enable, isTrue);
+    expect(iconDrop().enable, isTrue);
+
+    final pageContext = tester.element(find.byType(DeviceDetailPage));
+    unawaited(
+      showDialog<void>(
+        context: pageContext,
+        builder: (_) => const AlertDialog(title: Text('测试弹窗')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(quickDrop().enable, isFalse);
+    expect(iconDrop().enable, isFalse);
+
+    Navigator.of(pageContext).pop();
+    await tester.pumpAndSettle();
+    expect(quickDrop().enable, isTrue);
+    expect(iconDrop().enable, isTrue);
+  });
 }

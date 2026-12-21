@@ -35,9 +35,10 @@ class _GalleryService extends AdbMediaService {
   final thumbnail = File('test/fixtures/sample_image.png').readAsBytesSync();
   final thumbnailRequests = <String>[];
   final copied = <AdbMediaItem>[];
+  final cached = <AdbMediaItem>[];
   final clipboardImages = <Uint8List>[];
   final clipboardFiles = <String>[];
-  final playedVideos = <String>[];
+  final previewedFiles = <String>[];
   final deleted = <AdbMediaItem>[];
   Completer<List<AdbMediaItem>>? pendingRefresh;
   bool failDelete = false;
@@ -61,6 +62,17 @@ class _GalleryService extends AdbMediaService {
     MediaDownloadCancelToken? cancelToken,
   }) async {
     copied.add(item);
+    return File('${destination.path}/${item.displayName}');
+  }
+
+  @override
+  Future<File> saveToCache(
+    AdbMediaItem item,
+    Directory destination, {
+    MediaDownloadProgress? onProgress,
+    MediaDownloadCancelToken? cancelToken,
+  }) async {
+    cached.add(item);
     return File('${destination.path}/${item.displayName}');
   }
 
@@ -108,8 +120,8 @@ void main() {
           service.clipboardFiles.add(path);
           return true;
         },
-        playVideo: (path) async {
-          service.playedVideos.add(path);
+        previewFile: (path) async {
+          service.previewedFiles.add(path);
           return true;
         },
       ),
@@ -383,9 +395,6 @@ void main() {
         buttons: kPrimaryMouseButton,
       );
       await tester.pumpAndSettle();
-      expect(find.byType(InteractiveViewer), findsOneWidget);
-      await tester.tap(find.byTooltip('关闭'), warnIfMissed: false);
-      await tester.pumpAndSettle();
 
       await tester.tap(
         find.text(_video.displayName),
@@ -399,13 +408,13 @@ void main() {
         buttons: kPrimaryMouseButton,
       );
       await tester.pumpAndSettle();
-      expect(service.playedVideos, hasLength(1));
+      expect(service.previewedFiles, hasLength(2));
 
       await openMenu(tester, _video.displayName);
       await tester.tap(find.text('复制到剪贴板'));
       await tester.pumpAndSettle();
       expect(service.clipboardFiles, hasLength(1));
-      expect(service.copied, [_video, _video]);
+      expect(service.cached, [_photo, _video, _video]);
     },
   );
 

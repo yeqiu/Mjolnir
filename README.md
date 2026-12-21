@@ -9,12 +9,12 @@ Flutter-based Android device manager for macOS, with an optional Android compani
 ## Features
 
 - Embedded ADB, QR/code pairing and USB-to-wireless. Previously saved devices are discovered passively; reconnect from History or explicitly forget them there. Disconnecting preserves history.
-- Duplicate USB/wireless ADB connections merged into one device card; offline/stale transports are filtered with a 3-second presence check and stale forwards are cleaned up
+- Duplicate USB/wireless ADB connections merged into one device card; offline/stale transports are filtered with a 5-second presence check and stale forwards are cleaned up
 - Device detail page with ordered quick actions: screenshot, screen recording, clear data & restart, current Activity, uninstall app, export APK (including split APK ZIP packaging), and drag-and-drop APK installation with friendly failure reasons
 - Click the circular phone icon in device details for Android system info. Right-click to set a device nickname or pick a custom icon, or drop an image onto the icon to open the same circular crop dialog. Custom icons stay on this Mac and appear on the device and history cards.
 - In-app ADB file manager: browse, upload, download, create folder, rename, delete and multi-select batch copy/delete
-- In-app media gallery using standard Android MediaStore: newest-first ordering, All / Images / Videos filters, right-click copy to the macOS clipboard, double-click image zoom and video playback, and multi-select copy to `fromAndroid`
-- Local workspace under `~/Downloads/mjolnir/` with `fromAndroid` and `cache`
+- In-app media gallery using standard Android MediaStore: newest-first ordering, All / Images / Videos filters, right-click copy to the macOS clipboard, double-click macOS Quick Look preview, and multi-select copy to `fromAndroid`
+- Local workspace under `~/Downloads/mjolnir/` with `fromAndroid`, `cache/media`, `cache/screenshots` and `cache/recordings`
 - scrcpy download resume, checksum verification, start/stop, and one-time foreground activation on macOS
 - Device battery/storage/network details, dark/light theme
 - Android companion automatically detects the connected desktop, shows USB/Wi-Fi status, and supports multi-select/drag-select photo and video transfers over ADB to `fromAndroid`, with progress and completion notifications.

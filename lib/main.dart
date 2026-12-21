@@ -9,11 +9,13 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import 'services/process_runner.dart';
 import 'services/scrcpy_manager.dart';
 import 'services/adb_quick_actions.dart';
 import 'services/macos_bridge.dart';
 import 'services/network_forward.dart';
 import 'services/paired_wireless.dart';
+import 'services/app_route_tracker.dart';
 import 'services/device_info_parser.dart';
 import 'services/device_icon_store.dart';
 import 'services/device_remark_store.dart';
@@ -84,6 +86,7 @@ class _MjolnirAppState extends State<MjolnirApp> {
     return MaterialApp(
       title: 'Mjolnir',
       debugShowCheckedModeBanner: false,
+      navigatorObservers: [appRouteTracker],
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -117,24 +120,41 @@ class _MjolnirAppState extends State<MjolnirApp> {
 }
 
 class Adb {
-  String? _path;
+  Future<String>? _pathFuture;
 
   Future<String> get path async {
-    if (_path != null) return _path!;
+    final pending = _pathFuture;
+    if (pending != null) return pending;
+    final future = _preparePath();
+    _pathFuture = future;
+    try {
+      return await future;
+    } catch (_) {
+      if (identical(_pathFuture, future)) _pathFuture = null;
+      rethrow;
+    }
+  }
+
+  Future<String> _preparePath() async {
     final directory = await Directory.systemTemp.createTemp('mjolnir-adb-');
     final file = File('${directory.path}/adb');
     final data = await rootBundle.load('assets/platform_tools/adb_macos');
     await file.writeAsBytes(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
-    final result = await Process.run('/bin/chmod', ['700', file.path]);
+    final result = await runProcess('/bin/chmod', [
+      '700',
+      file.path,
+    ], timeout: const Duration(seconds: 10));
     if (result.exitCode != 0) throw Exception('无法设置 ADB 执行权限：${result.stderr}');
-    return _path = file.path;
+    return file.path;
   }
 
   Future<String> run(List<String> args) async {
-    final result = await Process.run(await path, args).timeout(
-      args.first == 'mdns'
+    final result = await runProcess(
+      await path,
+      args,
+      timeout: args.first == 'mdns'
           ? const Duration(seconds: 3)
           : const Duration(seconds: 20),
     );
@@ -254,7 +274,7 @@ class _ScrcpyProgressBar extends StatelessWidget {
   }
 }
 
-class _DesktopHomeState extends State<DesktopHome> {
+class _DesktopHomeState extends State<DesktopHome> with WidgetsBindingObserver {
   late final adb = widget.adb ?? Adb();
   late final scrcpy = widget.scrcpy ?? ScrcpyManager();
   final _remarks = DeviceRemarkStore();
@@ -294,7 +314,12 @@ class _DesktopHomeState extends State<DesktopHome> {
   String? scrcpyVersion;
   Timer? timer;
   Timer? presenceTimer;
+  bool _appActive = true;
+  bool _timersStarted = false;
   bool _presenceChecking = false;
+  int _refreshFailures = 0;
+  DateTime? _refreshBackoffUntil;
+  bool _openingDevicePage = false;
   Set<(String, String)> _lastAdbPresence = {};
   Future<MjolnirWorkspace>? _pendingWorkspace;
   final Set<String> rememberedWireless = {};
@@ -306,6 +331,7 @@ class _DesktopHomeState extends State<DesktopHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadDeviceIcons());
     SharedPreferences.getInstance().then((prefs) {
       if (!mounted) return;
@@ -322,17 +348,60 @@ class _DesktopHomeState extends State<DesktopHome> {
     });
     refresh();
     checkScrcpy();
-    timer = Timer.periodic(const Duration(seconds: 10), (_) => refresh());
-    presenceTimer = Timer.periodic(
-      const Duration(seconds: 3),
-      (_) => _refreshDevicePresence(),
-    );
+    _startTimers();
+  }
+
+  void _startTimers() {
+    if (_timersStarted || !_appActive || !mounted) return;
+    _timersStarted = true;
+    timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_appActive && !busy && _canAutoRefresh) unawaited(refresh());
+    });
+    presenceTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_appActive && !busy && _canAutoRefresh) {
+        unawaited(_refreshDevicePresence());
+      }
+    });
+  }
+
+  bool get _canAutoRefresh {
+    final backoff = _refreshBackoffUntil;
+    return backoff == null || !DateTime.now().isBefore(backoff);
+  }
+
+  void _stopTimers() {
+    _timersStarted = false;
+    timer?.cancel();
+    timer = null;
+    presenceTimer?.cancel();
+    presenceTimer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final wasInactive = !_appActive;
+      _appActive = true;
+      _startTimers();
+      if (wasInactive && mounted) {
+        _refreshFailures = 0;
+        _refreshBackoffUntil = null;
+        unawaited(refresh());
+        unawaited(checkScrcpy());
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _appActive = false;
+      _stopTimers();
+    }
   }
 
   @override
   void dispose() {
-    timer?.cancel();
-    presenceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopTimers();
     unawaited(scrcpy.stop());
     _controls.dispose();
     _pairedWireless.dispose();
@@ -495,6 +564,7 @@ class _DesktopHomeState extends State<DesktopHome> {
   }
 
   Future<void> _populateDeviceStats(Device device) async {
+    final previousIdentity = device.remarkIdentity;
     try {
       final results = await Future.wait([
         _tryAdb([
@@ -541,6 +611,17 @@ class _DesktopHomeState extends State<DesktopHome> {
       device.details = stats.androidVersion.isEmpty
           ? '设备信息暂不可用'
           : 'Android ${stats.androidVersion}${stats.storageLabel.isEmpty ? '' : ' · ${stats.storageLabel}'}';
+      final currentIdentity = device.remarkIdentity;
+      if (previousIdentity != currentIdentity) {
+        try {
+          await Future.wait([
+            _remarks.migrateIdentity(previousIdentity, currentIdentity),
+            _deviceIcons.migrateIdentity(previousIdentity, currentIdentity),
+          ]);
+        } catch (_) {
+          // Metadata migration is best-effort and must not hide device stats.
+        }
+      }
     } catch (_) {
       device.details = '设备信息暂不可用';
     }
@@ -574,7 +655,13 @@ class _DesktopHomeState extends State<DesktopHome> {
           !_forwardHosts.containsKey(entry.serial));
 
   Future<void> _refreshDevicePresence() async {
-    if (_presenceChecking || _refreshing || busy) return;
+    if (!_appActive ||
+        !_canAutoRefresh ||
+        _presenceChecking ||
+        _refreshing ||
+        busy) {
+      return;
+    }
     _presenceChecking = true;
     try {
       final visible = _adbPresence(
@@ -594,7 +681,7 @@ class _DesktopHomeState extends State<DesktopHome> {
   }
 
   Future<void> refresh() async {
-    if (_refreshing) return;
+    if (!_appActive || _refreshing) return;
     _refreshing = true;
     // A connect can create a forward while `adb devices` is running. Do not
     // use that earlier device snapshot to tear down a newly opened relay.
@@ -659,7 +746,12 @@ class _DesktopHomeState extends State<DesktopHome> {
         unawaited(_refreshHistoryAvailability());
         _mobileLink?.sync(visibleDevices);
       }
+      _refreshFailures = 0;
+      _refreshBackoffUntil = null;
     } catch (e) {
+      _refreshFailures++;
+      final seconds = _refreshFailures >= 3 ? 60 : 30;
+      _refreshBackoffUntil = DateTime.now().add(Duration(seconds: seconds));
       if (mounted) setState(() => error = e.toString());
     } finally {
       _refreshing = false;
@@ -1183,7 +1275,7 @@ class _DesktopHomeState extends State<DesktopHome> {
               actions: [
                 if (directory.isNotEmpty && Platform.isMacOS)
                   TextButton(
-                    onPressed: () => Process.run('/usr/bin/open', [directory]),
+                    onPressed: () => runProcess('/usr/bin/open', [directory]),
                     child: const Text('打开所在目录'),
                   ),
                 FilledButton(
@@ -1225,110 +1317,118 @@ class _DesktopHomeState extends State<DesktopHome> {
   }
 
   Future<void> _openDevicePage(Device device) async {
-    MjolnirWorkspace workspace;
+    if (_openingDevicePage) return;
+    _openingDevicePage = true;
     try {
-      workspace = await _getWorkspace();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('无法创建 Mjolnir 数据目录：$error')));
+      MjolnirWorkspace workspace;
+      try {
+        workspace = await _getWorkspace();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('无法创建 Mjolnir 数据目录：$error')));
+        }
+        return;
       }
-      return;
-    }
-    final adbPath = await adb.path;
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ValueListenableBuilder<_DeviceControlsState>(
-          valueListenable: _controls,
-          builder: (_, controls, _) {
-            final current =
-                controls.devices
-                    .where((item) => item.serial == device.serial)
-                    .firstOrNull ??
-                controls.devices
-                    .where(
-                      (item) =>
-                          item.state == 'device' &&
-                          (item.wirelessSerial == device.serial ||
-                              (device.hardwareSerial != null &&
-                                  device.hardwareSerial ==
-                                      item.hardwareSerial)),
-                    )
-                    .firstOrNull;
-            final shown = current ?? device;
-            final casting =
-                controls.casting != null &&
-                (controls.casting == shown.serial ||
-                    controls.casting == shown.wirelessSerial ||
-                    controls.casting == device.serial);
-            final canCast =
-                casting ||
-                (current?.state == 'device' && controls.casting == null);
-            final wireless =
-                shown.wirelessConnected || isAdbWirelessSerial(shown.serial);
-            final mobileApk = File('${workspace.root.path}/mobile/mjolnir.apk');
-            return DeviceDetailPage(
-              key: ValueKey(shown.serial),
-              device: shown,
-              adbPath: adbPath,
-              workspace: workspace,
-              remark: _remarks.remarkFor(shown),
-              customIcon: _deviceIcons.iconForIdentity(shown.remarkIdentity),
-              onSaveIcon: (icon) => _saveDeviceIcon(shown.remarkIdentity, icon),
-              onSaveRemark: current?.state == 'device'
-                  ? (value) => _saveDeviceRemark(shown, value)
-                  : null,
-              quickActionStatus: controls.scrcpyProgress == null
-                  ? null
-                  : _ScrcpyProgressBar(progress: controls.scrcpyProgress!),
-              quickActionButtons: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: casting ? '正在投屏' : '投屏/控制',
-                    onPressed: controls.busy || !canCast || casting
-                        ? null
-                        : () => launchScrcpy(shown),
-                    icon: Icon(casting ? Icons.cast_connected : Icons.cast),
-                  ),
-                  MobileInstallButton(
-                    serial: shown.serial,
-                    online: current?.state == 'device',
-                    busy: controls.busy,
-                    apk: mobileApk,
-                    runAdb: adb.run,
-                    install: (file) async {
-                      final result = await AdbQuickActions(
-                        adbPath: adbPath,
-                        serial: shown.serial,
-                        workspace: workspace,
-                      ).installApkFiles([file]);
-                      if (mounted) {
-                        _mobileLink?.sync(
-                          devices,
-                          reconfigureSerial: shown.serial,
-                        );
-                      }
-                      return result;
-                    },
-                  ),
-                  if (!wireless)
+      final adbPath = await adb.path;
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ValueListenableBuilder<_DeviceControlsState>(
+            valueListenable: _controls,
+            builder: (_, controls, _) {
+              final current =
+                  controls.devices
+                      .where((item) => item.serial == device.serial)
+                      .firstOrNull ??
+                  controls.devices
+                      .where(
+                        (item) =>
+                            item.state == 'device' &&
+                            (item.wirelessSerial == device.serial ||
+                                (device.hardwareSerial != null &&
+                                    device.hardwareSerial ==
+                                        item.hardwareSerial)),
+                      )
+                      .firstOrNull;
+              final shown = current ?? device;
+              final casting =
+                  controls.casting != null &&
+                  (controls.casting == shown.serial ||
+                      controls.casting == shown.wirelessSerial ||
+                      controls.casting == device.serial);
+              final canCast =
+                  casting ||
+                  (current?.state == 'device' && controls.casting == null);
+              final wireless =
+                  shown.wirelessConnected || isAdbWirelessSerial(shown.serial);
+              final mobileApk = File(
+                '${workspace.root.path}/mobile/mjolnir.apk',
+              );
+              return DeviceDetailPage(
+                key: ValueKey(shown.serial),
+                device: shown,
+                adbPath: adbPath,
+                workspace: workspace,
+                remark: _remarks.remarkFor(shown),
+                customIcon: _deviceIcons.iconForIdentity(shown.remarkIdentity),
+                onSaveIcon: (icon) =>
+                    _saveDeviceIcon(shown.remarkIdentity, icon),
+                onSaveRemark: (value) => _saveDeviceRemark(shown, value),
+                quickActionStatus: controls.scrcpyProgress == null
+                    ? null
+                    : _ScrcpyProgressBar(progress: controls.scrcpyProgress!),
+                quickActionButtons: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     IconButton(
-                      tooltip: '切换无线',
-                      onPressed: controls.busy || current?.state != 'device'
+                      tooltip: casting ? '正在投屏' : '投屏/控制',
+                      onPressed: controls.busy || !canCast || casting
                           ? null
-                          : () => switchWireless(shown),
-                      icon: const Icon(Icons.wifi),
+                          : () => launchScrcpy(shown),
+                      icon: Icon(casting ? Icons.cast_connected : Icons.cast),
                     ),
-                ],
-              ),
-            );
-          },
+                    MobileInstallButton(
+                      serial: shown.serial,
+                      online: current?.state == 'device',
+                      busy: controls.busy,
+                      apk: mobileApk,
+                      runAdb: adb.run,
+                      install: (file) async {
+                        final result = await AdbQuickActions(
+                          adbPath: adbPath,
+                          serial: shown.serial,
+                          workspace: workspace,
+                        ).installApkFiles([file]);
+                        if (mounted) {
+                          _mobileLink?.sync(
+                            devices,
+                            reconfigureSerial: shown.serial,
+                          );
+                        }
+                        return result;
+                      },
+                    ),
+                    if (!wireless)
+                      IconButton(
+                        tooltip: '切换无线',
+                        onPressed: controls.busy || current?.state != 'device'
+                            ? null
+                            : () => switchWireless(shown),
+                        icon: const Icon(Icons.wifi),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-      ),
-    );
-    if (mounted) await refresh();
+      );
+      if (mounted) await refresh();
+    } finally {
+      _openingDevicePage = false;
+    }
   }
 
   Future<void> switchWireless(Device device) async {

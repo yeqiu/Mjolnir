@@ -56,11 +56,11 @@ void main() {
         findsOneWidget,
       );
       apk.writeAsStringSync('placeholder');
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
       expect(find.byTooltip('安装 Mjolnir 手机端'), findsOneWidget);
       installed = true;
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
       final found = find.byTooltip('Mjolnir 手机端已安装');
       expect(found, findsOneWidget);
@@ -69,7 +69,7 @@ void main() {
         isNull,
       );
       installed = false;
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 15));
       await tester.pumpAndSettle();
       expect(
         tester.widget<IconButton>(_button('安装 Mjolnir 手机端')).onPressed,

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'mjolnir_workspace.dart';
+import 'process_runner.dart';
 
 enum AdbMediaType { image, video }
 
@@ -302,12 +303,12 @@ class AdbMediaService {
   }
 
   Future<String> _runContent(String command, String operation) async {
-    final result = await Process.run(adbPath, [
+    final result = await runProcess(adbPath, [
       '-s',
       serial,
       'shell',
       command,
-    ]).timeout(const Duration(seconds: 60));
+    ], timeout: const Duration(seconds: 60));
     final stdout = '${result.stdout}';
     final stderr = '${result.stderr}'.trim();
     if (result.exitCode != 0 ||
@@ -440,7 +441,7 @@ class AdbMediaService {
         builder.add(chunk);
         if (builder.length > maxBytes) {
           process.kill();
-          throw StateError('媒体文件超过 ${maxBytes ~/ 1024 ~/ 1024} MB，无法直接读入剪贴板');
+          throw StateError('媒体文件超过 ${maxBytes ~/ 1024 ~/ 1024} MB，无法载入内存');
         }
       }
       final code = await process.exitCode.timeout(
@@ -457,6 +458,9 @@ class AdbMediaService {
       }
       if (item.isImage && !_hasSupportedImageMagic(bytes)) {
         throw const FormatException('手机返回的内容不是可识别的图片');
+      }
+      if (item.sizeBytes > 0 && bytes.length != item.sizeBytes) {
+        throw StateError('读取手机媒体不完整（${bytes.length}/${item.sizeBytes} 字节）');
       }
       return bytes;
     } on TimeoutException {
@@ -523,6 +527,37 @@ class AdbMediaService {
         cancelToken?._detach(process);
       }
     }
+  }
+
+  /// Saves media under a stable cache name and reuses a complete existing
+  /// file. Used for video playback and clipboard file references.
+  Future<File> saveToCache(
+    AdbMediaItem item,
+    Directory destination, {
+    MediaDownloadProgress? onProgress,
+    MediaDownloadCancelToken? cancelToken,
+  }) async {
+    await destination.create(recursive: true);
+    final target = File(
+      '${destination.path}${Platform.pathSeparator}${_reusableFileName(item)}',
+    );
+    if (await target.exists()) {
+      final length = await target.length();
+      if (length > 0 && (item.sizeBytes <= 0 || length == item.sizeBytes)) {
+        onProgress?.call(length, item.sizeBytes > 0 ? item.sizeBytes : length);
+        return target;
+      }
+      await target.delete();
+    }
+    final downloaded = await saveToComputer(
+      item,
+      destination,
+      onProgress: onProgress,
+      cancelToken: cancelToken,
+    );
+    if (downloaded.path == target.path) return downloaded;
+    if (await target.exists()) await target.delete();
+    return downloaded.renameSync(target.path);
   }
 
   Future<File> saveToComputer(
@@ -689,6 +724,14 @@ class AdbMediaService {
         bytes[10] == 0x42 &&
         bytes[11] == 0x50;
     return isJpeg || isPng || isWebp;
+  }
+
+  String _reusableFileName(AdbMediaItem item) {
+    final identity = item.cacheIdentity.replaceAll(
+      RegExp(r'[^A-Za-z0-9._-]'),
+      '_',
+    );
+    return 'mjolnir_$identity${item.fileExtension}';
   }
 
   String _safeLocalName(AdbMediaItem item) {

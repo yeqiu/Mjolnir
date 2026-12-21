@@ -6,6 +6,14 @@ import 'device_info_parser.dart';
 
 const _macos = MethodChannel('mjolnir/macos');
 
+enum ScrcpyWindowActivation {
+  activated,
+  inactive,
+  exited,
+  timeout,
+  unavailable,
+}
+
 Future<List<MdnsService>> macosBonjourServices() async {
   if (!Platform.isMacOS) return [];
   try {
@@ -26,14 +34,23 @@ Future<List<MdnsService>> macosBonjourServices() async {
   }
 }
 
-Future<void> activateScrcpyWindow(int pid) async {
-  if (!Platform.isMacOS) return;
+Future<ScrcpyWindowActivation> activateScrcpyWindow(int pid) async {
+  if (!Platform.isMacOS) return ScrcpyWindowActivation.unavailable;
   try {
-    await _macos.invokeMethod<bool>('activateScrcpy', pid);
+    final value = await _macos.invokeMethod<Object?>('activateScrcpy', pid);
+    return switch (value) {
+      'activated' || true => ScrcpyWindowActivation.activated,
+      'inactive' => ScrcpyWindowActivation.inactive,
+      'exited' => ScrcpyWindowActivation.exited,
+      'timeout' => ScrcpyWindowActivation.timeout,
+      _ => ScrcpyWindowActivation.unavailable,
+    };
   } on MissingPluginException {
     // Unit tests and non-desktop runners may not have the host bridge.
+    return ScrcpyWindowActivation.unavailable;
   } on PlatformException {
     // Failure to give the window focus must not stop an otherwise live mirror.
+    return ScrcpyWindowActivation.unavailable;
   }
 }
 
@@ -59,10 +76,10 @@ Future<bool> setMacosClipboardFile(String path) async {
   }
 }
 
-Future<bool> playMacosVideoFile(String path) async {
+Future<bool> quickLookMacosFile(String path) async {
   if (!Platform.isMacOS) return false;
   try {
-    return await _macos.invokeMethod<bool>('playVideoFile', path) ?? false;
+    return await _macos.invokeMethod<bool>('quickLookFile', path) ?? false;
   } on MissingPluginException {
     return false;
   } on PlatformException {

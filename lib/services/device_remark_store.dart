@@ -45,4 +45,22 @@ class DeviceRemarkStore {
       _remarks[key] = remark;
     }
   }
+
+  Future<void> migrateIdentity(String from, String to) async {
+    if (from == to || from.isEmpty || to.isEmpty) return;
+    final prefs = await _preferences;
+    final fromKey = '$_prefix$from';
+    final toKey = '$_prefix$to';
+    final source = (_remarks[fromKey] ?? prefs.getString(fromKey))?.trim();
+    if (source == null || source.isEmpty) return;
+    final target = (_remarks[toKey] ?? prefs.getString(toKey))?.trim();
+    if (target == null || target.isEmpty) {
+      if (!await prefs.setString(toKey, source)) {
+        throw StateError('无法迁移设备备注名');
+      }
+      _remarks[toKey] = source;
+    }
+    await prefs.remove(fromKey);
+    _remarks.remove(fromKey);
+  }
 }

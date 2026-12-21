@@ -64,4 +64,30 @@ class DeviceIconStore {
       }
     }
   }
+
+  Future<void> migrateIdentity(String from, String to) async {
+    if (from == to || from.isEmpty || to.isEmpty) return;
+    final sourceName = _fileName(from);
+    final targetName = _fileName(to);
+    final source = _icons[sourceName];
+    if (source == null) return;
+    final directory = await _directory;
+    await directory.create(recursive: true);
+    final target = File('${directory.path}/$targetName');
+    final sourceFile = File('${directory.path}/$sourceName');
+    if (!await target.exists()) {
+      if (await sourceFile.exists()) {
+        await sourceFile.rename(target.path);
+      } else {
+        await target.writeAsBytes(source);
+      }
+      _icons[targetName] = source;
+    }
+    _icons.remove(sourceName);
+    try {
+      if (await sourceFile.exists()) await sourceFile.delete();
+    } on FileSystemException {
+      // The migrated target is already usable; stale cleanup can retry later.
+    }
+  }
 }

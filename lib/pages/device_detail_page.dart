@@ -12,6 +12,7 @@ import '../widgets/current_activity_dialog.dart';
 import '../widgets/device_icon_crop_dialog.dart';
 import '../widgets/operation_notice.dart';
 import '../services/adb_file_service.dart';
+import '../services/app_route_tracker.dart';
 import '../services/adb_media_service.dart';
 import '../services/adb_quick_actions.dart';
 import '../services/mjolnir_workspace.dart';
@@ -174,7 +175,10 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         if (mounted) setState(() => _actionBusy = true);
         File? file;
         try {
-          file = await _actions.finalizeRecording(session.remotePath);
+          file = await _actions.finalizeRecording(
+            session.remotePath,
+            pidPath: session.pidPath,
+          );
         } catch (error) {
           if (mounted) {
             _notice('保存录屏失败：$error');
@@ -393,7 +397,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     if (result == null || !mounted) return;
     final exported = result!;
     final label = exported.isSplit
-        ? '分包 APK ZIP 已导出（${exported.apkNames.length} 个 APK，跨设备安装可能存在兼容性问题）'
+        ? '分包 APK ZIP 已导出（${exported.apkNames.length} 个 APK；ZIP 仅用于备份或分享，不支持拖入安装）'
         : 'APK 已导出';
     await _showSavedFile(label, exported.file);
   }
@@ -1028,85 +1032,98 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     final colors = Theme.of(context).colorScheme;
     final canCustomize =
         widget.onSaveRemark != null || widget.onSaveIcon != null;
-    final canDrop =
-        widget.onSaveIcon != null &&
-        !_editingIcon &&
-        ModalRoute.isCurrentOf(context) != false;
-    return DropTarget(
-      key: const Key('device-icon-drop-target'),
-      enable: canDrop,
-      onDragEntered: (_) => setState(() => _draggingIcon = true),
-      onDragExited: (_) {
-        if (!_draggingIcon) return;
-        // The plugin also sends exit synchronously when disabled by a rebuild.
-        if (!canDrop) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _draggingIcon) setState(() => _draggingIcon = false);
-          });
-        } else {
-          setState(() => _draggingIcon = false);
-        }
-      },
-      onDragDone: (details) {
-        setState(() => _draggingIcon = false);
-        if (!canDrop) return;
-        final files = details.files;
-        if (files.length != 1 ||
-            files.single is! DropItemFile ||
-            files.single.path.isEmpty) {
-          _notice('请拖入一张图片作为手机图标');
-          return;
-        }
-        unawaited(_editDeviceIcon(droppedPath: files.single.path));
-      },
-      child: Tooltip(
-        key: const Key('device-avatar'),
-        message: canCustomize ? '点击查看系统信息，右击或拖入图片可自定义' : '查看系统信息',
-        child: Material(
-          color: colors.secondaryContainer,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: _actionBusy || _editingIcon ? null : _showSystemInfo,
-            onSecondaryTapUp: canCustomize && !_editingIcon
-                ? _showDeviceAvatarMenu
-                : null,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox.square(
-                  dimension: 68,
-                  child: Center(
-                    child: AndroidVersionAvatar(
-                      version: widget.device.androidVersion,
-                      radius: 34,
-                      customIcon: widget.customIcon,
-                    ),
-                  ),
-                ),
-                if (_draggingIcon && canDrop)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: colors.primaryContainer.withValues(alpha: .9),
-                          shape: CircleBorder(
-                            side: BorderSide(color: colors.primary, width: 2),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.add_photo_alternate_outlined,
-                          color: colors.onPrimaryContainer,
+    return ValueListenableBuilder<int>(
+      valueListenable: appRouteTracker.revision,
+      builder: (builderContext, _, _) {
+        final routeCurrent = ModalRoute.isCurrentOf(builderContext) ?? true;
+        final canDrop =
+            widget.onSaveIcon != null && !_editingIcon && routeCurrent;
+        return DropTarget(
+          key: const Key('device-icon-drop-target'),
+          enable: canDrop,
+          onDragEntered: (_) {
+            if (canDrop) setState(() => _draggingIcon = true);
+          },
+          onDragExited: (_) {
+            if (!_draggingIcon) return;
+            // The plugin also sends exit synchronously when disabled by a rebuild.
+            if (!canDrop) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _draggingIcon) {
+                  setState(() => _draggingIcon = false);
+                }
+              });
+            } else {
+              setState(() => _draggingIcon = false);
+            }
+          },
+          onDragDone: (details) {
+            setState(() => _draggingIcon = false);
+            if (!canDrop) return;
+            final files = details.files;
+            if (files.length != 1 ||
+                files.single is! DropItemFile ||
+                files.single.path.isEmpty) {
+              _notice('请拖入一张图片作为手机图标');
+              return;
+            }
+            unawaited(_editDeviceIcon(droppedPath: files.single.path));
+          },
+          child: Tooltip(
+            key: const Key('device-avatar'),
+            message: canCustomize ? '点击查看系统信息，右击或拖入图片可自定义' : '查看系统信息',
+            child: Material(
+              color: colors.secondaryContainer,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _actionBusy || _editingIcon ? null : _showSystemInfo,
+                onSecondaryTapUp: canCustomize && !_editingIcon
+                    ? _showDeviceAvatarMenu
+                    : null,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.square(
+                      dimension: 68,
+                      child: Center(
+                        child: AndroidVersionAvatar(
+                          version: widget.device.androidVersion,
+                          radius: 34,
+                          customIcon: widget.customIcon,
                         ),
                       ),
                     ),
-                  ),
-              ],
+                    if (_draggingIcon && canDrop)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: colors.primaryContainer.withValues(
+                                alpha: .9,
+                              ),
+                              shape: CircleBorder(
+                                side: BorderSide(
+                                  color: colors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.add_photo_alternate_outlined,
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -1332,58 +1349,68 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         ],
       ),
     );
-    return DropTarget(
-      key: const Key('quick-actions-drop-target'),
-      enable: _section == 0 && !_actionBusy,
-      onDragEntered: (_) {
-        if (mounted) setState(() => _isDraggingApk = true);
-      },
-      onDragExited: (_) {
-        if (mounted) setState(() => _isDraggingApk = false);
-      },
-      onDragDone: (details) {
-        if (mounted) setState(() => _isDraggingApk = false);
-        final paths = details.files
-            .map((item) => item.path)
-            .where((path) => path.isNotEmpty)
-            .toList();
-        unawaited(_installDroppedApks(paths));
-      },
-      child: Stack(
-        children: [
-          content,
-          if (_isDraggingApk)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
-                  margin: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: colors.primary, width: 2),
-                  ),
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.android,
-                        size: 44,
-                        color: colors.onPrimaryContainer,
+    return ValueListenableBuilder<int>(
+      valueListenable: appRouteTracker.revision,
+      builder: (builderContext, _, _) {
+        final canDrop =
+            _section == 0 &&
+            !_actionBusy &&
+            (ModalRoute.isCurrentOf(builderContext) ?? true);
+        return DropTarget(
+          key: const Key('quick-actions-drop-target'),
+          enable: canDrop,
+          onDragEntered: (_) {
+            if (canDrop && mounted) setState(() => _isDraggingApk = true);
+          },
+          onDragExited: (_) {
+            if (mounted) setState(() => _isDraggingApk = false);
+          },
+          onDragDone: (details) {
+            if (mounted) setState(() => _isDraggingApk = false);
+            if (!canDrop) return;
+            final paths = details.files
+                .map((item) => item.path)
+                .where((path) => path.isNotEmpty)
+                .toList();
+            unawaited(_installDroppedApks(paths));
+          },
+          child: Stack(
+            children: [
+              content,
+              if (_isDraggingApk)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      margin: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: colors.primary, width: 2),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '释放鼠标安装 APK 到手机',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: colors.onPrimaryContainer),
+                      alignment: Alignment.center,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.android,
+                            size: 44,
+                            color: colors.onPrimaryContainer,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            '释放鼠标安装 APK 到手机',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(color: colors.onPrimaryContainer),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1619,46 +1646,56 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         ],
       ),
     );
-    return DropTarget(
-      enable: _section == 1 && _fileOperation == null,
-      onDragEntered: (_) {
-        if (mounted) setState(() => _isDragging = true);
-      },
-      onDragExited: (_) {
-        if (mounted) setState(() => _isDragging = false);
-      },
-      onDragDone: (details) {
-        if (mounted) setState(() => _isDragging = false);
-        final paths = details.files
-            .map((item) => item.path)
-            .where((path) => path.isNotEmpty)
-            .toList();
-        unawaited(_uploadLocalPaths(paths));
-      },
-      child: Stack(
-        children: [
-          content,
-          if (_isDragging)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
-                  margin: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer.withValues(alpha: 0.88),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: colors.primary, width: 2),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '释放鼠标上传到当前目录',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(color: colors.onPrimaryContainer),
+    return ValueListenableBuilder<int>(
+      valueListenable: appRouteTracker.revision,
+      builder: (builderContext, _, _) {
+        final canDrop =
+            _section == 1 &&
+            _fileOperation == null &&
+            (ModalRoute.isCurrentOf(builderContext) ?? true);
+        return DropTarget(
+          enable: canDrop,
+          onDragEntered: (_) {
+            if (canDrop && mounted) setState(() => _isDragging = true);
+          },
+          onDragExited: (_) {
+            if (mounted) setState(() => _isDragging = false);
+          },
+          onDragDone: (details) {
+            if (mounted) setState(() => _isDragging = false);
+            if (!canDrop) return;
+            final paths = details.files
+                .map((item) => item.path)
+                .where((path) => path.isNotEmpty)
+                .toList();
+            unawaited(_uploadLocalPaths(paths));
+          },
+          child: Stack(
+            children: [
+              content,
+              if (_isDragging)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      margin: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: colors.primary, width: 2),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '释放鼠标上传到当前目录',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(color: colors.onPrimaryContainer),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
