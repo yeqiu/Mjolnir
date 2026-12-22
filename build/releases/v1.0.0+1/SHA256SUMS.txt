@@ -1,2 +1,2 @@
-e701caeb7bf8e5b98a5e76faceb83006eb05585209ff0537a9f48377d058640d  Mjolnir-1.0.0-macos-universal.dmg
-8e3a13c4731feb33b8285256e2f40221b2876a4246614cdc4c18c7eb8fd3aeff  Mjolnir-1.0.0-android.apk
+7069a3f765f058893efb184b5d2bd7a55f20508bd281fd56dd10a9a42d819322  Mjolnir-1.0.0-macos-universal.dmg
+15b063858c2a7eb6b09babbd2572d5dfc28ec88ba3318c16df53d62d17355127  Mjolnir-1.0.0-android.apk

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
@@ -33,6 +34,12 @@ export 'pages/mobile_home.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isMacOS) {
+    // Mjolnir is intentionally non-sandboxed. Recent file_picker_darwin
+    // releases still guard NSOpenPanel behind App Sandbox entitlements unless
+    // the host explicitly opts out, which otherwise breaks picker flows.
+    await FilePicker.skipEntitlementsChecks();
+  }
   if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
     try {
       await MjolnirWorkspace.ensure();
