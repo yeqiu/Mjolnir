@@ -6,6 +6,8 @@
   <p>
     <a href="build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg"><strong>下载 macOS 安装包</strong></a>
     &nbsp;·&nbsp;
+    <a href="#windows-x64"><strong>下载 Windows 版</strong>（待发布）</a>
+    &nbsp;·&nbsp;
     <a href="build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk">下载 Android App</a>
     &nbsp;·&nbsp;
     <a href="build/releases/v1.0.0+1/SHA256SUMS.txt">SHA-256 校验</a>
@@ -126,7 +128,11 @@ Android 伴侣应用会自动识别已连接的电脑，显示当前 USB / Wi-Fi
 | Android 11+ | [Mjolnir-1.0.0-android.apk](build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk) | 可选的 Android 伴侣应用 |
 | 校验文件 | [SHA256SUMS.txt](build/releases/v1.0.0+1/SHA256SUMS.txt) | 两个安装包的 SHA-256 校验值 |
 
-### Windows x64（开发中）
+<a id="windows-x64"></a>
+
+### Windows x64
+
+Windows 便携包尚未发布。如需提前试用，可按下方步骤自行构建 `Mjolnir-1.0.0-windows-x64.zip`。
 
 Windows 工程使用与 macOS 相同的桌面界面，内置 Windows 版 ADB。媒体双击交给系统默认应用，复制到剪贴板使用资源管理器的文件格式。无线发现使用 ADB mDNS，不依赖 macOS Bonjour。
 
