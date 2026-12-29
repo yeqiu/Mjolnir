@@ -377,6 +377,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        Finder sidebarEntry(String label) => find.descendant(
+          of: find.byKey(const Key('device-detail-sidebar')),
+          matching: find.text(label),
+        );
+        expect(
+          tester.getTopLeft(sidebarEntry('应用管理')).dy,
+          greaterThan(tester.getTopLeft(sidebarEntry('快捷功能')).dy),
+        );
         final center = tester.getCenter(avatar).dx;
         final paragraph = tester.renderObject<RenderParagraph>(title);
         final lines = paragraph

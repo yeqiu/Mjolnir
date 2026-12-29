@@ -17,6 +17,7 @@ import '../services/adb_media_service.dart';
 import '../services/adb_quick_actions.dart';
 import '../services/mjolnir_workspace.dart';
 import '../services/transfer_batch.dart';
+import 'app_management_view.dart';
 import 'media_gallery_view.dart';
 
 String formatFileSize(int bytes) {
@@ -32,6 +33,8 @@ String formatFileTime(DateTime value) {
   String two(int number) => number.toString().padLeft(2, '0');
   return '${value.year}-${two(value.month)}-${two(value.day)} ${two(value.hour)}:${two(value.minute)}';
 }
+
+enum _DeviceSection { quickActions, apps, files, gallery }
 
 enum _DeviceAvatarAction { setRemark, changeIcon }
 
@@ -70,7 +73,8 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   late final AdbQuickActions _actions;
   late final AdbMediaService _mediaService;
 
-  int _section = 0;
+  var _section = _DeviceSection.quickActions;
+  int _packageRevision = 0;
   bool _actionBusy = false;
   bool _editingIcon = false;
   bool _draggingIcon = false;
@@ -394,6 +398,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
       uninstalled = true;
     });
     if (!uninstalled || !mounted) return;
+    setState(() => _packageRevision++);
     _notice('已卸载 ${selectedActivity.packageName}');
   }
 
@@ -406,11 +411,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
       result = await _actions.exportCurrentApk(activity);
     });
     if (result == null || !mounted) return;
-    final exported = result!;
-    final label = exported.isSplit
-        ? '分包 APK ZIP 已导出（${exported.apkNames.length} 个 APK；ZIP 仅用于备份或分享，不支持拖入安装）'
-        : 'APK 已导出';
-    await _showSavedFile(label, exported.file);
+    showApkExportNotice(context, result!);
   }
 
   Future<void> _installDroppedApks(List<String> paths) async {
@@ -435,6 +436,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     String message;
     try {
       final result = await _actions.installApkFiles(files);
+      if (mounted) setState(() => _packageRevision++);
       message = '$names\n\n$result';
     } catch (error) {
       title = '安装失败';
@@ -486,9 +488,9 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     }
   }
 
-  void _selectSection(int value) {
+  void _selectSection(_DeviceSection value) {
     setState(() => _section = value);
-    if (value == 1 && !_filesLoaded) {
+    if (value == _DeviceSection.files && !_filesLoaded) {
       unawaited(_loadFiles());
     }
   }
@@ -654,10 +656,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
         .where((entry) => _selectedFilePaths.contains(entry.path))
         .toList();
     if (selected.isEmpty) return;
-    _setFileOperation(
-      '正在复制 0/${selected.length} 到本机…',
-      progress: 0,
-    );
+    _setFileOperation('正在复制 0/${selected.length} 到本机…', progress: 0);
     final failures = <String>[];
     var copied = 0;
     var completed = 0;
@@ -765,10 +764,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
   }
 
   List<PopupMenuEntry<_FileEntryAction>> _fileEntryMenuItems() => const [
-    PopupMenuItem(
-      value: _FileEntryAction.copyToComputer,
-      child: Text('复制到本机'),
-    ),
+    PopupMenuItem(value: _FileEntryAction.copyToComputer, child: Text('复制到本机')),
     PopupMenuItem(value: _FileEntryAction.rename, child: Text('重命名')),
     PopupMenuItem(value: _FileEntryAction.delete, child: Text('删除')),
   ];
@@ -930,13 +926,18 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
           const VerticalDivider(width: 1),
           Expanded(
             child: IndexedStack(
-              index: _section,
+              index: _section.index,
               children: [
                 _buildQuickActions(context),
+                AppManagementView(
+                  active: _section == _DeviceSection.apps,
+                  actions: _actions,
+                  packageRevision: _packageRevision,
+                ),
                 _buildFileManager(context),
                 MediaGalleryView(
                   key: const ValueKey('media-gallery-view'),
-                  active: _section == 2,
+                  active: _section == _DeviceSection.gallery,
                   service: _mediaService,
                   workspace: widget.workspace,
                 ),
@@ -1182,8 +1183,10 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
     return Container(
       width: 270,
       color: colors.surfaceContainerLow,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ListView(
+        key: const Key('device-detail-sidebar'),
+        primary: false,
+        padding: EdgeInsets.zero,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
@@ -1321,26 +1324,34 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                 _SidebarItem(
                   icon: Icons.grid_view_rounded,
                   label: '快捷功能',
-                  selected: _section == 0,
-                  onTap: () => _selectSection(0),
+                  selected: _section == _DeviceSection.quickActions,
+                  onTap: () => _selectSection(_DeviceSection.quickActions),
+                ),
+                const SizedBox(height: 6),
+                _SidebarItem(
+                  icon: Icons.apps_rounded,
+                  label: '应用管理',
+                  selected: _section == _DeviceSection.apps,
+                  onTap: () => _selectSection(_DeviceSection.apps),
                 ),
                 const SizedBox(height: 6),
                 _SidebarItem(
                   icon: Icons.folder_outlined,
                   label: '文件管理',
-                  selected: _section == 1,
-                  onTap: () => _selectSection(1),
+                  selected: _section == _DeviceSection.files,
+                  onTap: () => _selectSection(_DeviceSection.files),
                 ),
                 const SizedBox(height: 6),
                 _SidebarItem(
                   icon: Icons.photo_library_outlined,
                   label: '相册',
-                  selected: _section == 2,
-                  onTap: () => _selectSection(2),
+                  selected: _section == _DeviceSection.gallery,
+                  onTap: () => _selectSection(_DeviceSection.gallery),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 12),
         ],
       ),
     );
@@ -1400,13 +1411,14 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                 const bottomPadding = 8.0;
                 final rows = (6 / columns).ceil();
                 final availableHeight =
-                    constraints.maxHeight - bottomPadding - spacing * (rows - 1);
+                    constraints.maxHeight -
+                    bottomPadding -
+                    spacing * (rows - 1);
                 final cardHeight = (availableHeight / rows)
                     .clamp(116.0, 156.0)
                     .toDouble();
                 final cardWidth =
-                    (constraints.maxWidth - spacing * (columns - 1)) /
-                    columns;
+                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
                 final actions = [
                   _QuickActionCard(
                     icon: Icons.photo_camera_outlined,
@@ -1419,9 +1431,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                     icon: recording
                         ? Icons.stop_circle_outlined
                         : Icons.videocam_outlined,
-                    color: recording
-                        ? colors.error
-                        : const Color(0xffe4a43b),
+                    color: recording ? colors.error : const Color(0xffe4a43b),
                     title: recording ? '结束录屏' : '开始录屏',
                     subtitle: recording ? '结束并保存到缓存目录' : '最长 3 分钟',
                     onTap: _actionBusy ? null : _toggleRecording,
@@ -1451,8 +1461,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                     icon: Icons.file_download_outlined,
                     color: colors.secondary,
                     title: '导出 APK',
-                    subtitle:
-                        '导出当前应用，支持分包 APK\nPlay 应用需目标设备登录同一 Google 账号',
+                    subtitle: '导出当前应用，支持分包 APK\nPlay 应用需目标设备登录同一 Google 账号',
                     onTap: _actionBusy ? null : _exportCurrentApk,
                   ),
                 ];
@@ -1468,8 +1477,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                       ),
                   ],
                 );
-                final gridHeight =
-                    rows * cardHeight + spacing * (rows - 1);
+                final gridHeight = rows * cardHeight + spacing * (rows - 1);
                 if (gridHeight <= constraints.maxHeight - bottomPadding) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: bottomPadding),
@@ -1490,7 +1498,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
       valueListenable: appRouteTracker.revision,
       builder: (builderContext, _, _) {
         final canDrop =
-            _section == 0 &&
+            _section == _DeviceSection.quickActions &&
             !_actionBusy &&
             (ModalRoute.isCurrentOf(builderContext) ?? true);
         return DropTarget(
@@ -1998,7 +2006,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
       valueListenable: appRouteTracker.revision,
       builder: (builderContext, _, _) {
         final canDrop =
-            _section == 1 &&
+            _section == _DeviceSection.files &&
             _fileOperation == null &&
             (ModalRoute.isCurrentOf(builderContext) ?? true);
         return DropTarget(

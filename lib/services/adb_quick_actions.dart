@@ -44,6 +44,33 @@ class CurrentActivityInfo {
   final Uint8List? iconBytes;
 }
 
+enum InstalledAppKind { nonSystem, system }
+
+class InstalledApp {
+  const InstalledApp({
+    required this.packageName,
+    required this.userId,
+    required this.kind,
+    this.name,
+    this.iconBytes,
+  });
+
+  final String packageName;
+  final int userId;
+  final InstalledAppKind kind;
+  final String? name;
+  final Uint8List? iconBytes;
+
+  String get displayName => name ?? packageName;
+}
+
+class InstalledAppListing {
+  const InstalledAppListing(this.apps, {this.packageNamesOnly = false});
+
+  final List<InstalledApp> apps;
+  final bool packageNamesOnly;
+}
+
 class ForegroundAppRestartResult {
   const ForegroundAppRestartResult({
     required this.packageName,
@@ -268,7 +295,24 @@ class AdbQuickActions {
     String packageName,
     String userId,
   ) async {
-    const timeout = Duration(seconds: 8);
+    try {
+      final raw = await _runAppPresentation([packageName, userId]);
+      const prefix = 'MJOLNIR_APP ';
+      final line = const LineSplitter()
+          .convert(raw)
+          .firstWhere((line) => line.startsWith(prefix));
+      final data = _decodeAppPresentation(line.substring(prefix.length));
+      return (_label(data), _icon(data));
+    } catch (_) {
+      // Some devices restrict shell resource loading. The component remains useful.
+      return null;
+    }
+  }
+
+  Future<String> _runAppPresentation(
+    List<String> args, {
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
     Directory? directory;
     String? uploadedPath;
     try {
@@ -285,31 +329,18 @@ class AdbQuickActions {
         16,
         (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
       ).join();
-      final remote = '/data/local/tmp/mjolnir-app-$token.dex';
-      uploadedPath = remote;
-      await _run(['push', dex.path, remote], timeout: timeout);
-      final path = _quote(remote);
-      final raw = await _shell(
+      uploadedPath = '/data/local/tmp/mjolnir-app-$token.dex';
+      await _run([
+        'push',
+        dex.path,
+        uploadedPath,
+      ], timeout: const Duration(seconds: 8));
+      final path = _quote(uploadedPath);
+      return await _shell(
         'chmod 444 $path && CLASSPATH=$path app_process /system/bin '
-        'com.yeqiu.mjolnir.shell.AppPresentation ${_quote(packageName)} ${_quote(userId)}',
+        'com.yeqiu.mjolnir.shell.AppPresentation ${args.map(_quote).join(' ')}',
         timeout: timeout,
       );
-      const prefix = 'MJOLNIR_APP ';
-      final line = raw
-          .split('\n')
-          .firstWhere((line) => line.startsWith(prefix));
-      final json = jsonDecode(
-        utf8.decode(base64Decode(line.substring(prefix.length))),
-      ) as Map<String, dynamic>;
-      final label = json['name'] as String?;
-      final image = json['icon'] as String?;
-      return (
-        label?.trim().isNotEmpty == true ? label : null,
-        image == null ? null : base64Decode(image),
-      );
-    } catch (_) {
-      // Some devices restrict shell resource loading. The component remains useful.
-      return null;
     } finally {
       if (uploadedPath != null) {
         try {
@@ -324,6 +355,134 @@ class AdbQuickActions {
         await directory?.delete(recursive: true);
       } catch (_) {}
     }
+  }
+
+  Map<String, dynamic> _decodeAppPresentation(String encoded) =>
+      jsonDecode(utf8.decode(base64Decode(encoded))) as Map<String, dynamic>;
+
+  String? _label(Map<String, dynamic> data) {
+    final label = (data['name'] as String?)?.trim();
+    return label?.isNotEmpty == true ? label : null;
+  }
+
+  Uint8List? _icon(Map<String, dynamic> data) {
+    final image = data['icon'];
+    return image is String ? base64Decode(image) : null;
+  }
+
+  Future<int> _currentAndroidUser() async {
+    final user = int.tryParse(await _shell('am get-current-user'));
+    if (user == null || user < 0) throw StateError('无法确认当前 Android 用户');
+    return user;
+  }
+
+  static final _packagePattern = RegExp(
+    r'^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)*$',
+  );
+
+  void _validatePackageName(String packageName) {
+    if (!_packagePattern.hasMatch(packageName)) {
+      throw const FormatException('无效的应用包名');
+    }
+  }
+
+  Future<InstalledAppListing> listInstalledApps(InstalledAppKind kind) async {
+    final user = await _currentAndroidUser();
+    final isSystem = kind == InstalledAppKind.system;
+    final apps = <String, InstalledApp>{};
+    var namesOnly = false;
+    try {
+      final raw = await _runAppPresentation([
+        '--list',
+        '$user',
+        isSystem ? 'system' : 'nonSystem',
+      ], timeout: const Duration(seconds: 45));
+      final lines = const LineSplitter().convert(raw);
+      if (!lines.contains('MJOLNIR_LIST_END')) {
+        throw const FormatException('应用列表不完整');
+      }
+      const prefix = 'MJOLNIR_LIST ';
+      for (final line in lines.where((line) => line.startsWith(prefix))) {
+        final data = _decodeAppPresentation(line.substring(prefix.length));
+        final package = data['package'];
+        if (package is! String || !_packagePattern.hasMatch(package)) continue;
+        apps[package] = InstalledApp(
+          packageName: package,
+          userId: user,
+          kind: kind,
+          name: _label(data),
+          iconBytes: _icon(data),
+        );
+      }
+    } catch (_) {
+      // Keep package-level actions available on OEM builds that block the helper.
+      namesOnly = true;
+      apps.clear();
+      final raw = await _shell(
+        'pm list packages ${isSystem ? '-s' : '-3'} --user $user',
+      );
+      for (final line in const LineSplitter().convert(raw)) {
+        if (!line.startsWith('package:')) continue;
+        final package = line.substring('package:'.length).trim();
+        if (!_packagePattern.hasMatch(package)) continue;
+        apps[package] = InstalledApp(
+          packageName: package,
+          userId: user,
+          kind: kind,
+        );
+      }
+    }
+    final sorted = apps.values.toList()
+      ..sort((a, b) {
+        final nameOrder = a.displayName.toLowerCase().compareTo(
+          b.displayName.toLowerCase(),
+        );
+        return nameOrder == 0
+            ? a.packageName.compareTo(b.packageName)
+            : nameOrder;
+      });
+    return InstalledAppListing(sorted, packageNamesOnly: namesOnly);
+  }
+
+  Future<void> clearInstalledAppCache(InstalledApp app) async {
+    final package = app.packageName;
+    _validatePackageName(package);
+    // Some Android builds print usage and return a nonzero status for help.
+    final help = await _run(['shell', 'cmd package help'], check: false);
+    final usage = '${help.stdout}\n${help.stderr}';
+    if (!RegExp(
+      r'^\s*clear\b[^\r\n]*--cache-only\b',
+      multiLine: true,
+    ).hasMatch(usage)) {
+      throw StateError('此设备无法通过 ADB 单独清除缓存，请在手机的应用设置里操作');
+    }
+    final result = await _run([
+      'shell',
+      'cmd package clear --user ${app.userId} --cache-only ${_quote(package)}',
+    ], check: false);
+    _requirePackageSuccess(result, '清除缓存');
+  }
+
+  Future<void> uninstallInstalledApp(InstalledApp app) async {
+    if (app.kind == InstalledAppKind.system) {
+      throw StateError('不允许卸载系统应用');
+    }
+    await _uninstallPackage(app.packageName, userId: app.userId);
+  }
+
+  void _requirePackageSuccess(ProcessResult result, String action) {
+    final output = '${result.stdout}\n${result.stderr}'.trim();
+    if (result.exitCode == 0 &&
+        const LineSplitter()
+            .convert(output)
+            .any((line) => line.trim() == 'Success')) {
+      return;
+    }
+    throw StateError(
+      output.isEmpty
+          ? '$action失败（ADB 返回 ${result.exitCode}）'
+          : '$action失败：$output',
+    );
   }
 
   Future<ScreenRecordingSession> startScreenRecording() async {
@@ -493,24 +652,36 @@ class AdbQuickActions {
     );
   }
 
-  Future<void> uninstallApp(CurrentActivityInfo activity) async {
-    final packageName = activity.packageName;
-    final homePackage = await _homePackage();
-    if (_protectedPackages.contains(packageName) ||
-        packageName == homePackage) {
+  Future<void> uninstallApp(CurrentActivityInfo activity) =>
+      _uninstallPackage(activity.packageName);
+
+  bool isProtectedApp(String packageName) =>
+      _protectedPackages.contains(packageName);
+
+  Future<void> _uninstallPackage(String packageName, {int? userId}) async {
+    _validatePackageName(packageName);
+    if (isProtectedApp(packageName) ||
+        packageName == await _homePackage(userId: userId)) {
       throw StateError('不能卸载系统桌面、SystemUI 或设置等受保护应用');
     }
+    // Recheck the device rather than trusting a cached row or foreground app.
+    final user = userId ?? await _currentAndroidUser();
+    final packages = await _shell(
+      'pm list packages -3 --user $user ${_quote(packageName)}',
+    );
+    if (!const LineSplitter()
+        .convert(packages)
+        .contains('package:$packageName')) {
+      throw StateError('不允许卸载系统应用或无法确认属于非系统应用的包');
+    }
     final result = await _run(
-      ['uninstall', packageName],
+      userId == null
+          ? ['uninstall', packageName]
+          : ['shell', 'pm uninstall --user $userId ${_quote(packageName)}'],
       check: false,
       timeout: const Duration(minutes: 3),
     );
-    final output = '${result.stdout}\n${result.stderr}'.trim();
-    if (!output.toLowerCase().contains('success')) {
-      throw StateError(
-        output.isEmpty ? '卸载失败（ADB 返回 ${result.exitCode}）' : '卸载失败：$output',
-      );
-    }
+    _requirePackageSuccess(result, '卸载');
   }
 
   Future<String> installApkFiles(List<File> files) async {
@@ -600,11 +771,17 @@ class AdbQuickActions {
     }
   }
 
-  Future<ApkExportResult> exportCurrentApk(CurrentActivityInfo activity) async {
+  Future<ApkExportResult> exportCurrentApk(CurrentActivityInfo activity) =>
+      exportPackageApk(activity.packageName);
+
+  Future<ApkExportResult> exportPackageApk(
+    String packageName, {
+    int? userId,
+  }) async {
+    _validatePackageName(packageName);
     await workspace.fromAndroid.create(recursive: true);
-    final packageName = activity.packageName;
     final rawPaths = await _shell(
-      'pm path ${_quote(packageName)}',
+      'pm path ${userId == null ? '' : '--user $userId '}${_quote(packageName)}',
       check: false,
     );
     final remotePaths = rawPaths
@@ -615,17 +792,15 @@ class AdbQuickActions {
         .where((line) => line.isNotEmpty)
         .toList();
     if (remotePaths.isEmpty) {
-      throw StateError('无法获取当前应用的 APK 安装路径');
+      throw StateError('无法获取应用的 APK 安装路径');
     }
 
     final versionInfo = await _packageVersion(packageName);
     final versionName = versionInfo.$1;
     final versionCode = versionInfo.$2;
-    final stamp = timestampForFile(DateTime.now());
-    final tempDirectory = Directory(
-      '${workspace.fromAndroid.path}${Platform.pathSeparator}.mjolnir_apk_export_$stamp',
+    final tempDirectory = await workspace.fromAndroid.createTemp(
+      '.mjolnir_apk_export_',
     );
-    await tempDirectory.create(recursive: true);
     final apkNames = <String>[];
     final pulledFiles = <File>[];
     try {
@@ -696,7 +871,7 @@ class AdbQuickActions {
         }),
       );
       final tempArchive = File(
-        '${workspace.fromAndroid.path}${Platform.pathSeparator}.mjolnir_export_$stamp.zip',
+        '${tempDirectory.path}${Platform.pathSeparator}export.zip',
       );
       final encoder = ZipFileEncoder();
       encoder.create(tempArchive.path, level: ZipFileEncoder.store);
@@ -809,9 +984,10 @@ class AdbQuickActions {
     return requiredEntries.every(foundNames.contains);
   }
 
-  Future<String?> _homePackage() async {
+  Future<String?> _homePackage({int? userId}) async {
     final output = await _shell(
-      'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME',
+      'cmd package resolve-activity --brief ${userId == null ? '' : '--user $userId '}'
+      '-a android.intent.action.MAIN -c android.intent.category.HOME',
       check: false,
     );
     final lines = output
