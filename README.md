@@ -1,12 +1,12 @@
 <div align="center">
   <img src="assets/branding/mjolnir_mark.png" width="88" height="88" alt="Mjolnir Logo">
   <h1>Mjolnir</h1>
-  <p><strong>一个为 macOS 打造的现代 Android 设备管理工具</strong></p>
+  <p><strong>适用于 macOS 和 Windows 的 Android 设备管理工具</strong></p>
   <p>连接、管理、传文件、投屏与安装应用，一个窗口完成。</p>
   <p>
     <a href="https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg"><strong>下载 macOS 安装包</strong></a>
     &nbsp;·&nbsp;
-    <a href="#windows-x64"><strong>下载 Windows 版</strong>（待发布）</a>
+    <a href="https://github.com/yeqiu/Mjolnir/releases/download/windows-d4c74117f0a2/Mjolnir-1.0.0-windows-x64.zip"><strong>下载 Windows 便携包</strong></a>
     &nbsp;·&nbsp;
     <a href="https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk">下载 Android App</a>
     &nbsp;·&nbsp;
@@ -16,11 +16,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-15%2B-111827?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="macOS 15+">
+  <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 11+">
   <img src="https://img.shields.io/badge/Flutter-Desktop-027DFD?style=flat-square&amp;logo=flutter&amp;logoColor=white" alt="Flutter">
 </p>
 
-Mjolnir 是一个基于 Flutter 的 macOS Android 设备管理工具，内置 ADB，并附带可选的 Android 伴侣应用。它可以帮助你发现和连接 USB / 无线设备，并在同一窗口中完成截图、录屏、文件管理、媒体传输、APK 安装和 scrcpy 投屏。
+Mjolnir 是一个基于 Flutter 的跨平台 Android 设备管理工具，内置 ADB，并附带可选的 Android 伴侣应用。它可以帮助你发现和连接 USB / 无线设备，并在同一窗口中完成截图、录屏、文件管理、媒体传输、APK 安装和 scrcpy 投屏。
 
 当前版本：`v1.0.0+1`。发布版已内置 ADB，并支持在应用内下载、校验和管理 scrcpy。
 
@@ -76,7 +77,7 @@ Android 伴侣应用会自动识别已连接的电脑，显示当前 USB / Wi-Fi
 - 内置 ADB 文件管理器，支持浏览、上传、下载、新建目录、重命名、删除以及多选批量复制 / 删除
 - 基于 Android MediaStore 的相册视图，默认按时间倒序显示
 - 支持按“全部 / 图片 / 视频”筛选
-- 右键复制媒体到 macOS 剪贴板，双击使用 macOS Quick Look 预览
+- 右键将媒体文件复制到剪贴板；双击时，macOS 使用快速查看，Windows 使用系统默认应用打开
 - 支持多选媒体并批量复制到本地 `fromAndroid` 目录
 
 ### scrcpy 投屏
@@ -112,29 +113,33 @@ Android 伴侣应用会自动识别已连接的电脑，显示当前 USB / Wi-Fi
 
 ## 使用要求
 
-- **桌面端：**macOS 15 或更高版本
-- **Android 设备：**Android 11 或更高版本
+- **桌面端：** macOS 15 或更高版本，或 Windows x64
+- **Android 设备：** Android 11 或更高版本
 - 需要在手机的“开发者选项”中开启“USB 调试”
 - 使用无线配对时，需要 Android 11+ 的“无线调试”功能
 - 直接使用发布版不需要安装 Flutter、Xcode 或 Android Studio
 
 ## 下载与安装
 
-当前发布产物位于 [`build/releases/v1.0.0+1/`](build/releases/v1.0.0+1/)：
+Windows 便携包通过 [GitHub Releases](https://github.com/yeqiu/Mjolnir/releases) 发布，macOS 和 Android 安装包位于 [`build/releases/v1.0.0+1/`](build/releases/v1.0.0+1/)。
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
 | macOS 15+ | [Mjolnir-1.0.0-macos-universal.dmg](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg) | Universal 安装包，同时支持 Apple 芯片与 Intel Mac |
+| Windows x64 | [Mjolnir-1.0.0-windows-x64.zip](https://github.com/yeqiu/Mjolnir/releases/download/windows-d4c74117f0a2/Mjolnir-1.0.0-windows-x64.zip) | 便携版，完整解压后运行 `mjolnir.exe` · [SHA-256](https://github.com/yeqiu/Mjolnir/releases/download/windows-d4c74117f0a2/Mjolnir-1.0.0-windows-x64.zip.sha256) |
 | Android 11+ | [Mjolnir-1.0.0-android.apk](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk) | 可选的 Android 伴侣应用 |
-| 校验文件 | [SHA256SUMS.txt](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/SHA256SUMS.txt) | 两个安装包的 SHA-256 校验值 |
+| 校验文件 | [SHA256SUMS.txt](https://github.com/yeqiu/Mjolnir/raw/refs/heads/main/build/releases/v1.0.0+1/SHA256SUMS.txt) | macOS 和 Android 安装包的 SHA-256 校验值 |
 
 <a id="windows-x64"></a>
 
 ### Windows x64
 
-Windows 便携包尚未发布。如需提前试用，可按下方步骤自行构建 `Mjolnir-1.0.0-windows-x64.zip`。
+1. [下载 Windows x64 便携包](https://github.com/yeqiu/Mjolnir/releases/download/windows-d4c74117f0a2/Mjolnir-1.0.0-windows-x64.zip)，将 ZIP **完整解压**到本地文件夹。
+2. 双击 `mjolnir.exe` 启动。请保留同目录下的 DLL 和 `data` 文件夹，不要单独移动 EXE。
 
-Windows 工程使用与 macOS 相同的桌面界面，内置 Windows 版 ADB。媒体双击交给系统默认应用，复制到剪贴板使用资源管理器的文件格式。无线发现使用 ADB mDNS，不依赖 macOS Bonjour。
+此包内置 Windows 版 ADB 和 Android 伴侣应用，已通过 GitHub Actions 构建和压缩包校验，尚未在 Windows 实机上验收。下载后可在 PowerShell 中运行 `Get-FileHash .\Mjolnir-1.0.0-windows-x64.zip -Algorithm SHA256`，与 [SHA-256 校验值](https://github.com/yeqiu/Mjolnir/releases/download/windows-d4c74117f0a2/Mjolnir-1.0.0-windows-x64.zip.sha256) 核对。
+
+#### 从源码构建 Windows 版
 
 在配置好 Flutter、Visual Studio「使用 C++ 的桌面开发」和 Windows SDK 的 Windows 电脑上，打开开发者模式，在项目根目录运行：
 
@@ -145,7 +150,7 @@ flutter run -d windows
 .\tool\package_windows.ps1
 ```
 
-打包脚本检查运行文件和 ADB，若 `build/releases/v<版本>+<构建号>/` 下有同版本的正式 Android APK，会将它一起放入 ZIP。请完整解压后再启动 `mjolnir.exe`，不要单独移动 EXE。此版本尚待 Windows 实机验收。
+打包脚本检查运行文件和 ADB，若 `build/releases/v<版本>+<构建号>/` 下有同版本的正式 Android APK，会将它一起放入 ZIP。
 
 ### macOS 安装步骤
 
@@ -226,7 +231,7 @@ Mjolnir 会显示具体的安装失败原因。常见原因包括安装包签名
 
 ## 本地开发
 
-需要 Flutter SDK、Xcode 以及对应版本的 macOS 构建环境：
+macOS 开发需要 Flutter SDK 和 Xcode。Windows 开发环境和构建命令见 [Windows x64](#windows-x64)。
 
 ```bash
 flutter pub get
