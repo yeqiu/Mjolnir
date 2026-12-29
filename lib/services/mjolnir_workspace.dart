@@ -22,6 +22,15 @@ class MjolnirWorkspace {
   static MjolnirWorkspace? _instance;
   static Future<MjolnirWorkspace>? _pending;
 
+  // A manually supplied APK takes precedence over the optional portable copy.
+  File get mobileApk {
+    final local = File('${root.path}/mobile/mjolnir.apk');
+    if (!Platform.isWindows || local.existsSync()) return local;
+    return File(
+      '${File(Platform.resolvedExecutable).parent.path}/data/mobile/mjolnir.apk',
+    );
+  }
+
   static Future<MjolnirWorkspace> ensure() {
     if (_instance != null) return Future.value(_instance);
     final pending = _pending;
@@ -37,7 +46,7 @@ class MjolnirWorkspace {
   static Future<MjolnirWorkspace> _ensure() async {
     final downloads = await getDownloadsDirectory();
     final fallback = Directory(
-      '${Platform.environment['HOME'] ?? Directory.current.path}${Platform.pathSeparator}Downloads',
+      '${Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ?? Directory.current.path}${Platform.pathSeparator}Downloads',
     );
     final workspace = await create(downloads ?? fallback);
     try {

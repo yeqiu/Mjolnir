@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the macOS and Android launcher icons from one PNG (requires Pillow)."""
+"""Generate the macOS, Windows and Android launcher icons from one PNG (requires Pillow)."""
 
 import json
 from pathlib import Path
@@ -99,12 +99,18 @@ def android_icons(source):
             image.save(directory / f"mjolnir_icon_{name}.png")
 
 
+def windows_icons(source):
+    source.save(ROOT / "windows/runner/resources/app_icon.ico", format="ICO",
+                sizes=[(size, size) for size in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)])
+
+
 def main():
     with Image.open(SOURCE) as image:
         if image.width != image.height:
             raise ValueError("The launcher icon master must be square")
         source = image.convert("RGBA")
     mac_icons(source)
+    windows_icons(source)
     android_icons(source)
 
 

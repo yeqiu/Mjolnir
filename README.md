@@ -124,6 +124,21 @@ Android 伴侣应用会自动识别已连接的电脑，显示当前 USB / Wi-Fi
 | Android 11+ | [Mjolnir-1.0.0-android.apk](build/releases/v1.0.0+1/Mjolnir-1.0.0-android.apk) | 可选的 Android 伴侣应用 |
 | 校验文件 | [SHA256SUMS.txt](build/releases/v1.0.0+1/SHA256SUMS.txt) | 两个安装包的 SHA-256 校验值 |
 
+### Windows x64（开发中）
+
+Windows 工程使用与 macOS 相同的桌面界面，内置 Windows 版 ADB。媒体双击交给系统默认应用，复制到剪贴板使用资源管理器的文件格式。无线发现使用 ADB mDNS，不依赖 macOS Bonjour。
+
+在配置好 Flutter、Visual Studio「使用 C++ 的桌面开发」和 Windows SDK 的 Windows 电脑上，打开开发者模式，在项目根目录运行：
+
+```powershell
+flutter pub get
+flutter run -d windows
+# 或构建便携 ZIP：
+.\tool\package_windows.ps1
+```
+
+打包脚本检查运行文件和 ADB，若 `build/releases/v<版本>+<构建号>/` 下有同版本的正式 Android APK，会将它一起放入 ZIP。请完整解压后再启动 `mjolnir.exe`，不要单独移动 EXE。此版本尚待 Windows 实机验收。
+
 ### macOS 安装步骤
 
 1. 点击上方 **下载 macOS 安装包**，或直接下载 [`Mjolnir-1.0.0-macos-universal.dmg`](build/releases/v1.0.0+1/Mjolnir-1.0.0-macos-universal.dmg)。

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'device_info_parser.dart';
 
+const _windows = MethodChannel('mjolnir/windows');
 const _macos = MethodChannel('mjolnir/macos');
 
 enum ScrcpyWindowActivation {
@@ -65,10 +66,17 @@ Future<bool> setMacosClipboardImage(Uint8List bytes) async {
   }
 }
 
-Future<bool> setMacosClipboardFile(String path) async {
-  if (!Platform.isMacOS) return false;
+Future<bool> setDesktopClipboardFile(String path) =>
+    _desktopAction('setClipboardFile', path);
+
+Future<bool> previewDesktopFile(String path) =>
+    _desktopAction(Platform.isWindows ? 'previewFile' : 'quickLookFile', path);
+
+Future<bool> _desktopAction(String method, String path) async {
+  if (!Platform.isMacOS && !Platform.isWindows) return false;
+  final channel = Platform.isWindows ? _windows : _macos;
   try {
-    return await _macos.invokeMethod<bool>('setClipboardFile', path) ?? false;
+    return await channel.invokeMethod<bool>(method, path) ?? false;
   } on MissingPluginException {
     return false;
   } on PlatformException {
@@ -76,13 +84,15 @@ Future<bool> setMacosClipboardFile(String path) async {
   }
 }
 
-Future<bool> quickLookMacosFile(String path) async {
-  if (!Platform.isMacOS) return false;
-  try {
-    return await _macos.invokeMethod<bool>('quickLookFile', path) ?? false;
-  } on MissingPluginException {
-    return false;
-  } on PlatformException {
-    return false;
+Future<void> openDesktopTarget(String target) async {
+  if (Platform.isWindows) {
+    if (!await _desktopAction('openTarget', target)) {
+      throw StateError('无法打开：$target');
+    }
+    return;
   }
+  final result = await Process.run('/usr/bin/open', [
+    target,
+  ]).timeout(const Duration(seconds: 10));
+  if (result.exitCode != 0) throw StateError(result.stderr);
 }

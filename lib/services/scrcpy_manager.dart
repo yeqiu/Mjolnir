@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -29,12 +30,8 @@ class ScrcpyManager {
 
   final Uri releaseUri;
 
-  Future<void> openProjectPage() async {
-    final result = await runProcess('/usr/bin/open', [
-      'https://github.com/Genymobile/scrcpy',
-    ], timeout: const Duration(seconds: 10));
-    if (result.exitCode != 0) throw StateError('${result.stderr}'.trim());
-  }
+  Future<void> openProjectPage() =>
+      openDesktopTarget('https://github.com/Genymobile/scrcpy');
 
   Process? _process;
   bool installing = false;
@@ -70,9 +67,7 @@ class ScrcpyManager {
     final marker = File('${directory.path}/executable');
     if (!await marker.exists()) return null;
     final relative = (await marker.readAsString()).trim();
-    if (relative.isEmpty ||
-        relative.startsWith('/') ||
-        relative.split('/').contains('..')) {
+    if (!isSafeScrcpyEntry(relative)) {
       return null;
     }
     final file = File('${directory.path}/$relative');
@@ -119,24 +114,25 @@ class ScrcpyManager {
             .join(),
       ) as Map<String, dynamic>;
       final version = '${release['tag_name'] ?? ''}';
-      final arch = (await runProcess('/usr/bin/uname', [
-        '-m',
-      ], timeout: const Duration(seconds: 10))).stdout.toString().trim();
-      final label = arch == 'arm64'
-          ? 'aarch64'
-          : arch == 'x86_64'
-          ? 'x86_64'
-          : null;
-      if (label == null) throw StateError('不支持的处理器架构：$arch');
+      final platform = Platform.isWindows
+          ? 'win64'
+          : macScrcpyPlatform(
+              (await runProcess(
+                '/usr/bin/uname',
+                ['-m'],
+                timeout: const Duration(seconds: 10),
+              )).stdout.toString().trim(),
+            );
+      final extension = Platform.isWindows ? 'zip' : 'tar.gz';
       final assets = (release['assets'] as List).cast<Map<String, dynamic>>();
       final asset = assets
           .where(
             (item) =>
-                (item['name'] as String).startsWith('scrcpy-macos-$label-') &&
-                (item['name'] as String).endsWith('.tar.gz'),
+                (item['name'] as String).startsWith('scrcpy-$platform-') &&
+                (item['name'] as String).endsWith('.$extension'),
           )
           .firstOrNull;
-      if (asset == null) throw StateError('发行版本缺少适用于 $label 的 macOS 安装包');
+      if (asset == null) throw StateError('发行版本缺少适用于 $platform 的安装包');
       final sums = assets
           .where((item) => item['name'] == 'SHA256SUMS.txt')
           .firstOrNull;
@@ -163,7 +159,7 @@ class ScrcpyManager {
       final support = await getApplicationSupportDirectory();
       final downloadDirectory = Directory('${support.path}/scrcpy-download');
       await downloadDirectory.create(recursive: true);
-      final archive = File('${downloadDirectory.path}/archive.tar.gz');
+      final archive = File('${downloadDirectory.path}/archive.$extension');
       final metadata = File('${downloadDirectory.path}/metadata.json');
       var existing = 0;
       if (await archive.exists() && await metadata.exists()) {
@@ -265,35 +261,40 @@ class ScrcpyManager {
       progress = '安装 scrcpy';
       downloadTotal = null;
       onChange();
-      final listing = await runProcess('/usr/bin/tar', [
-        '-tzf',
-        archive.path,
-      ], timeout: const Duration(minutes: 2));
-      if (listing.exitCode != 0) throw StateError('无法读取发行包：${listing.stderr}');
-      final entries = (listing.stdout as String)
-          .split('\n')
-          .where((entry) => entry.isNotEmpty)
-          .toList();
-      if (entries.any(
-        (entry) => entry.startsWith('/') || entry.split('/').contains('..'),
-      )) {
-        throw StateError('发行包路径无效');
-      }
-      // Stage beside the final install so rename works even when the home
-      // directory is on a different volume from the system temp directory.
+      // Stage beside the final install so the rename stays on one volume.
       temp = await support.createTemp('.scrcpy-install-');
       final extraction = Directory('${temp.path}/extracted');
       await extraction.create();
-      final unpack = await runProcess('/usr/bin/tar', [
-        '-xzf',
-        archive.path,
-        '-C',
-        extraction.path,
-      ], timeout: const Duration(minutes: 2));
-      if (unpack.exitCode != 0) throw StateError('解压失败：${unpack.stderr}');
+      if (Platform.isWindows) {
+        await extractWindowsScrcpy(archive, extraction);
+      } else {
+        final listing = await runProcess('/usr/bin/tar', [
+          '-tzf',
+          archive.path,
+        ], timeout: const Duration(minutes: 2));
+        if (listing.exitCode != 0) {
+          throw StateError('无法读取发行包：${listing.stderr}');
+        }
+        final entries = const LineSplitter().convert(listing.stdout as String);
+        if (entries.any((entry) => !isSafeScrcpyEntry(entry))) {
+          throw StateError('发行包路径无效');
+        }
+        final unpack = await runProcess('/usr/bin/tar', [
+          '-xzf',
+          archive.path,
+          '-C',
+          extraction.path,
+        ], timeout: const Duration(minutes: 2));
+        if (unpack.exitCode != 0) throw StateError('解压失败：${unpack.stderr}');
+      }
       final executables = await extraction
           .list(recursive: true, followLinks: false)
-          .where((entity) => entity is File && entity.path.endsWith('/scrcpy'))
+          .where(
+            (entity) =>
+                entity is File &&
+                entity.uri.pathSegments.last ==
+                    (Platform.isWindows ? 'scrcpy.exe' : 'scrcpy'),
+          )
           .toList();
       if (executables.length != 1) throw StateError('发行包缺少 scrcpy 可执行文件');
       final relative = executables.single.path.substring(
@@ -424,5 +425,45 @@ class ScrcpyManager {
     } catch (_) {
       process.kill(ProcessSignal.sigkill);
     }
+  }
+}
+
+String macScrcpyPlatform(String architecture) => switch (architecture) {
+  'arm64' => 'macos-aarch64',
+  'x86_64' => 'macos-x86_64',
+  _ => throw StateError('不支持的处理器架构：$architecture'),
+};
+
+bool isSafeScrcpyEntry(String entry) {
+  final normalized = entry.replaceAll('\\', '/');
+  return normalized.isNotEmpty &&
+      !normalized.startsWith('/') &&
+      !normalized.contains(':') &&
+      !normalized.split('/').any((part) => part.trimRight() == '..');
+}
+
+// Keep the DLLs and server alongside scrcpy.exe. Only unpack verified archives
+// into a fresh staging directory, never over an existing installation.
+Future<void> extractWindowsScrcpy(File archive, Directory destination) async {
+  final input = InputFileStream(archive.path);
+  try {
+    final files = ZipDecoder().decodeStream(
+      input,
+      verify: true,
+      throwOnError: true,
+    );
+    if (files.any(
+      (file) => file.isSymbolicLink || !isSafeScrcpyEntry(file.name),
+    )) {
+      throw StateError('发行包路径无效');
+    }
+    await extractArchiveToDisk(
+      files,
+      destination.path,
+      throwOnError: true,
+      maxSize: 512 << 20,
+    );
+  } finally {
+    input.closeSync();
   }
 }

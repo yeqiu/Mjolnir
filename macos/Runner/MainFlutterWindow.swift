@@ -82,6 +82,14 @@ class MainFlutterWindow: NSWindow, QLPreviewPanelDataSource, QLPreviewPanelDeleg
   }
 
   override func awakeFromNib() {
+    #if DEBUG
+    // Load this build's icon directly instead of reusing the Launch Services
+    // cache shared by the debug and installed apps with the same bundle ID.
+    if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+       let icon = NSImage(contentsOf: url) {
+      NSApp.applicationIconImage = icon
+    }
+    #endif
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
     self.contentViewController = flutterViewController

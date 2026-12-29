@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -154,8 +155,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
       var completedWeight = 0.0;
       for (final item in selected) {
         final key = item.cacheIdentity;
-        completedWeight +=
-            (itemProgress[key] ?? 0) * (itemWeights[key] ?? 1);
+        completedWeight += (itemProgress[key] ?? 0) * (itemWeights[key] ?? 1);
       }
       return (completedWeight / totalWeight).clamp(0.0, 1.0).toDouble();
     }
@@ -214,10 +214,10 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
       widget.copyImageToClipboard?.call(bytes) ?? setMacosClipboardImage(bytes);
 
   Future<bool> _copyFileToClipboard(String path) =>
-      widget.copyFileToClipboard?.call(path) ?? setMacosClipboardFile(path);
+      widget.copyFileToClipboard?.call(path) ?? setDesktopClipboardFile(path);
 
   Future<bool> _previewFile(String path) =>
-      widget.previewFile?.call(path) ?? quickLookMacosFile(path);
+      widget.previewFile?.call(path) ?? previewDesktopFile(path);
 
   Future<void> _copyToClipboard(AdbMediaItem item) async {
     if (_operating || _loading || !_containsItem(item)) return;
@@ -227,7 +227,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
       _operationProgress = null;
     });
     try {
-      if (item.isImage) {
+      if (item.isImage && !Platform.isWindows) {
         Uint8List bytes;
         try {
           bytes = await widget.service.loadMediaBytes(item);
@@ -264,7 +264,7 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
         if (!await _copyFileToClipboard(file.path)) {
           throw StateError('当前系统不支持写入剪贴板');
         }
-        _showNotice('视频已复制到剪贴板，同时保存到 ${file.path}');
+        _showNotice('${item.isImage ? '图片' : '视频'}已复制到剪贴板，同时保存到 ${file.path}');
       }
     } catch (error) {
       if (mounted) _showNotice('复制到剪贴板失败：$error');
@@ -506,7 +506,9 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '双击使用系统 Quick Look 预览 · 右键复制到剪贴板/本机或删除',
+                      Platform.isWindows
+                          ? '双击使用默认应用打开 · 右键复制到剪贴板/本机或删除'
+                          : '双击使用系统 Quick Look 预览 · 右键复制到剪贴板/本机或删除',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -603,9 +605,8 @@ class _MediaGalleryViewState extends State<MediaGalleryView> {
                   Text(
                     '已选择 ${_selectedMediaKeys.length} 项',
                     key: const Key('media-selected-count'),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: colors.onPrimaryContainer,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(color: colors.onPrimaryContainer),
                   ),
                   TextButton.icon(
                     key: const Key('media-delete-selected'),

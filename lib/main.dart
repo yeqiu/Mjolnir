@@ -319,7 +319,7 @@ class _MjolnirAppState extends State<MjolnirApp> {
       theme: _mjolnirTheme(Brightness.light),
       darkTheme: _mjolnirTheme(Brightness.dark),
       themeMode: mode,
-      home: (widget.forceDesktop ?? Platform.isMacOS)
+      home: (widget.forceDesktop ?? (Platform.isMacOS || Platform.isWindows))
           ? DesktopHome(onTheme: setTheme, theme: mode)
           : const MobileHome(),
     );
@@ -343,6 +343,17 @@ class Adb {
   }
 
   Future<String> _preparePath() async {
+    if (Platform.isWindows) {
+      final tools = Directory(
+        '${File(Platform.resolvedExecutable).parent.path}\\data\\platform-tools',
+      );
+      for (final name in ['adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll']) {
+        if (!await File('${tools.path}\\$name').exists()) {
+          throw StateError('缺少内置 ADB 文件 $name，请完整解压 Mjolnir 后再启动');
+        }
+      }
+      return '${tools.path}\\adb.exe';
+    }
     final directory = await Directory.systemTemp.createTemp('mjolnir-adb-');
     final file = File('${directory.path}/adb');
     final data = await rootBundle.load('assets/platform_tools/adb_macos');
@@ -1480,9 +1491,10 @@ class _DesktopHomeState extends State<DesktopHome> with WidgetsBindingObserver {
                 ),
               ),
               actions: [
-                if (directory.isNotEmpty && Platform.isMacOS)
+                if (directory.isNotEmpty &&
+                    (Platform.isMacOS || Platform.isWindows))
                   TextButton(
-                    onPressed: () => runProcess('/usr/bin/open', [directory]),
+                    onPressed: () => openDesktopTarget(directory),
                     child: const Text('打开所在目录'),
                   ),
                 FilledButton(
@@ -1570,9 +1582,7 @@ class _DesktopHomeState extends State<DesktopHome> with WidgetsBindingObserver {
                   (current?.state == 'device' && controls.casting == null);
               final wireless =
                   shown.wirelessConnected || isAdbWirelessSerial(shown.serial);
-              final mobileApk = File(
-                '${workspace.root.path}/mobile/mjolnir.apk',
-              );
+              final mobileApk = workspace.mobileApk;
               return DeviceDetailPage(
                 key: ValueKey(shown.serial),
                 device: shown,
@@ -2494,8 +2504,7 @@ class _PairQrDialogState extends State<PairQrDialog> {
         polls++;
         if (polls == 10 && !foundPairingService) {
           setState(
-            () =>
-                status = '还未发现手机配对服务。请确认两台设备在同一局域网，且 macOS 已允许 Mjolnir 访问本地网络。',
+            () => status = '还未发现手机配对服务。请确认两台设备在同一局域网，且电脑已允许 Mjolnir 访问本地网络。',
           );
         }
         return;

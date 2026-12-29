@@ -1,5 +1,5 @@
 name: mjolnir
-description: "Mjolnir macOS Android device manager."
+description: "Mjolnir Android device manager for macOS and Windows."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -72,7 +72,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/mjolnir_mark.png
-    - assets/platform_tools/adb_macos
+    - path: assets/platform_tools/adb_macos
+      platforms: [macos]
     - assets/platform_tools/app_presentation.dex
     - assets/android_versions/10.png
     - assets/android_versions/11.png
