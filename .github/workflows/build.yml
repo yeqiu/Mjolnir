@@ -1,0 +1,163 @@
+name: Build desktop clients
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: Build the Android companion APK too
+        required: true
+        default: false
+        type: boolean
+      publish_release:
+        description: Create a GitHub Release with the built files
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS release
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Build and package macOS
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build macos --release
+          ./tool/package_macos.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-release
+          path: build/releases/*/Mjolnir-*-macos-*.dmg
+          if-no-files-found: error
+          archive: false
+
+  windows:
+    name: Windows x64 release
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Flutter from the official Windows archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Invoke-RestMethod 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json'
+          $sdk = $manifest.releases | Where-Object {
+            $_.version -eq '3.50.3' -and $_.channel -eq 'stable' -and $_.dart_sdk_arch -eq 'x64'
+          } | Select-Object -First 1
+          if (!$sdk.sha256) { throw 'Flutter Windows x64 SDK not found' }
+          $archive = "$env:RUNNER_TEMP/flutter-sdk.zip"
+          curl.exe -fL --retry 3 "$($manifest.base_url)/$($sdk.archive)" -o $archive
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $archive).Hash -ne $sdk.sha256) { throw 'Flutter SDK download or checksum failed' }
+          7z x $archive "-o$env:RUNNER_TEMP" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Flutter extraction failed' }
+          "$env:RUNNER_TEMP\flutter\bin" >> $env:GITHUB_PATH
+      - name: Build and package Windows
+        shell: pwsh
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency resolution failed' }
+          ./tool/package_windows.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release
+          path: build/releases/*/Mjolnir-*-windows-x64.zip
+          if-no-files-found: error
+          archive: false
+
+  android:
+    name: Android release
+    if: ${{ inputs.build_apk == true }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Build Android APK
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --release
+          full_version=$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+).*$/\1/p' pubspec.yaml)
+          version=${full_version%%+*}
+          mkdir -p build/releases/v${full_version}
+          cp build/app/outputs/flutter-apk/app-release.apk build/releases/v${full_version}/Mjolnir-${version}-android.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-release
+          path: build/releases/*/Mjolnir-*-android.apk
+          if-no-files-found: error
+          archive: false
+
+  publish:
+    name: Publish release
+    needs: [macos, windows, android]
+    if: ${{ inputs.publish_release == true && needs.macos.result == 'success' && needs.windows.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+          skip-decompress: true
+      - name: Validate and publish files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release
+          apk=$(find . -maxdepth 1 -type f -name 'Mjolnir-*-android.apk' -print -quit || true)
+          windows_zip=$(find . -maxdepth 1 -type f -name 'Mjolnir-*-windows-x64.zip' -print -quit)
+          if test -n "$apk"; then
+            temp=$(mktemp -d)
+            unzip -q "$windows_zip" -d "$temp"
+            mkdir -p "$temp/data/mobile"
+            cp "$apk" "$temp/data/mobile/mjolnir.apk"
+            rm "$windows_zip"
+            (cd "$temp" && zip -qr "$OLDPWD/$windows_zip" .)
+            rm -rf "$temp"
+          fi
+          for file in Mjolnir-*-macos-*.dmg Mjolnir-*-windows-x64.zip; do
+            test -f "$file"
+            sha256sum "$file" > "$file.sha256"
+          done
+          if test -n "$apk"; then
+            sha256sum "$apk" > "$apk.sha256"
+          fi
+          for zip in Mjolnir-*-windows-x64.zip; do
+            unzip -tq "$zip"
+            unzip -Z1 "$zip" | grep -ix 'mjolnir.exe'
+          done
+          version=$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+).*$/\1+\2/p' ../pubspec.yaml)
+          tag="build-${version}-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" --target "$GITHUB_SHA" \
+            --title "Mjolnir ${version} build ${GITHUB_RUN_NUMBER}" \
+            --notes 'macOS 和 Windows 构建产物；Android APK 是否包含取决于本次构建选项。Windows ZIP 请完整解压后运行 mjolnir.exe。' \
+            Mjolnir-*
+          gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

@@ -242,6 +242,23 @@ flutter run -d macos
 
 Android 应用 ID 和 macOS Bundle ID 均为 `com.yeqiu.mjolnir`。
 
+### GitHub Actions 构建
+
+仓库提供了一个触发脚本，会让 GitHub Actions **同时构建 macOS 和 Windows**，并可选构建 Android APK。脚本需要本机安装并登录 GitHub CLI：
+
+```bash
+# 构建 macOS + Windows，并创建 GitHub Release（默认不构建 APK）
+./tool/build_github.sh --wait
+
+# 同时构建 Android APK，并将 APK 放入 Release；Windows ZIP 也会内置该 APK
+./tool/build_github.sh --apk --wait
+
+# 只上传 Actions artifacts，不创建 GitHub Release
+./tool/build_github.sh --no-release --wait
+```
+
+默认构建 `main` 分支。构建完成后，macOS DMG、Windows x64 便携 ZIP 和（可选的）Android APK 会作为同一 GitHub Release 的附件发布。
+
 ### 打包发布
 
 在具备完整构建环境和签名文件的主机上执行：
